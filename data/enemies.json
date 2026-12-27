@@ -1,0 +1,96 @@
+[
+  {
+    "id": "pirata_cabo",
+    "nome": "Pirata do Cabo",
+    "hp": 110,
+    "dano": 11,
+    "velocidade": 105,
+    "alcance": 44,
+    "agro": 215,
+    "recargaMs": 1050,
+    "respawnMs": 6000,
+    "xp": 48,
+    "goldMin": 8,
+    "goldMax": 16,
+    "cor": "#dc2626",
+    "corDetalhe": "#facc15",
+    "lootTable": [
+      { "itemId": "pocao_vida_menor", "chance": 0.45 },
+      { "itemId": "elmo_couro", "chance": 0.22 },
+      { "itemId": "couro_batido", "chance": 0.18 },
+      { "itemId": "lamina_valenmar", "chance": 0.12 }
+    ]
+  },
+  {
+    "id": "contrabandista",
+    "nome": "Contrabandista",
+    "hp": 96,
+    "dano": 10,
+    "velocidade": 122,
+    "alcance": 42,
+    "agro": 225,
+    "recargaMs": 880,
+    "respawnMs": 6000,
+    "xp": 44,
+    "goldMin": 10,
+    "goldMax": 20,
+    "cor": "#7c3aed",
+    "corDetalhe": "#38bdf8",
+    "lootTable": [
+      { "itemId": "pocao_mana_menor", "chance": 0.45 },
+      { "itemId": "botas_viajante", "chance": 0.22 },
+      { "itemId": "adaga_sombras", "chance": 0.14 },
+      { "itemId": "arco_longo", "chance": 0.12 }
+    ]
+  },
+  {
+    "id": "caranguejo_recife",
+    "nome": "Caranguejo de Recife",
+    "hp": 136,
+    "dano": 13,
+    "velocidade": 88,
+    "alcance": 45,
+    "agro": 195,
+    "recargaMs": 1150,
+    "respawnMs": 7000,
+    "xp": 56,
+    "goldMin": 6,
+    "goldMax": 14,
+    "cor": "#ea580c",
+    "corDetalhe": "#fed7aa",
+    "lootTable": [
+      { "itemId": "pocao_vida_menor", "chance": 0.4 },
+      { "itemId": "escudo_madeira", "chance": 0.22 },
+      { "itemId": "cota_malha", "chance": 0.14 },
+      { "itemId": "elmo_ferro", "chance": 0.15 },
+      { "itemId": "anel_mare", "chance": 0.12 }
+    ]
+  },
+  {
+    "id": "capitao_naufragio",
+    "nome": "Capitão do Naufrágio",
+    "hp": 240,
+    "dano": 19,
+    "velocidade": 112,
+    "alcance": 50,
+    "agro": 230,
+    "recargaMs": 980,
+    "respawnMs": 10000,
+    "xp": 120,
+    "goldMin": 28,
+    "goldMax": 48,
+    "cor": "#991b1b",
+    "corDetalhe": "#fde047",
+    "lootTable": [
+      { "itemId": "pocao_vida_menor", "chance": 0.65 },
+      { "itemId": "pocao_mana_menor", "chance": 0.5 },
+      { "itemId": "amuleto_safira", "chance": 0.25 },
+      { "itemId": "orbe_celeste", "chance": 0.2 },
+      { "itemId": "botas_vendaval", "chance": 0.18 },
+      { "itemId": "machado_tempestade", "chance": 0.12 },
+      { "itemId": "armadura_placas", "chance": 0.12 },
+      { "itemId": "cajado_raizes", "chance": 0.12 },
+      { "itemId": "besta_precisao", "chance": 0.12 }
+    ]
+  }
+]

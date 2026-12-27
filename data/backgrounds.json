@@ -1,0 +1,50 @@
+[
+  {
+    "id": "soldado",
+    "nome": "Soldado",
+    "descricao": "Treinado em formações de batalha e vigílias costeiras.",
+    "bonus": { "FOR": 2, "CON": 1 }
+  },
+  {
+    "id": "acolito",
+    "nome": "Acólito",
+    "descricao": "Servia em templos dedicados aos antigos guardiões do céu.",
+    "bonus": { "SAB": 2, "CAR": 1 }
+  },
+  {
+    "id": "criminoso",
+    "nome": "Criminoso",
+    "descricao": "Conhece atalhos, becos escuros e tramas de contrabandistas.",
+    "bonus": { "DES": 2, "INT": 1 }
+  },
+  {
+    "id": "sabio",
+    "nome": "Sábio",
+    "descricao": "Estudioso de runas, constelações e manuscritos ancestrais.",
+    "bonus": { "INT": 2, "SAB": 1 }
+  },
+  {
+    "id": "marinheiro",
+    "nome": "Marinheiro",
+    "descricao": "Sobreviveu a tempestades em alto-mar e conhece cada nó do cais.",
+    "bonus": { "CON": 2, "DES": 1 }
+  },
+  {
+    "id": "artesao",
+    "nome": "Artesão",
+    "descricao": "Mestre de oficinas, engrenagens, forjas e entalhes rúnicos.",
+    "bonus": { "INT": 2, "FOR": 1 }
+  },
+  {
+    "id": "eremita",
+    "nome": "Eremita",
+    "descricao": "Passou anos em meditação sob as raízes silenciosas do mundo.",
+    "bonus": { "SAB": 2, "CON": 1 }
+  },
+  {
+    "id": "nobre",
+    "nome": "Nobre",
+    "descricao": "Educado em diplomacia, comando e etiqueta das casas altas.",
+    "bonus": { "CAR": 2, "FOR": 1 }
+  }
+]

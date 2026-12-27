@@ -1,0 +1,752 @@
+'use strict';
+
+const PLAYER_RADIUS = 15;
+const ENEMY_RADIUS = 17;
+const PLAYER_RESPAWN_MS = 3500;
+const TICK_MS = 50;
+
+function round1(n) {
+  return Math.round(n * 10) / 10;
+}
+
+function xpForNextLevel(level) {
+  return level * 100;
+}
+
+class WorldEngine {
+  constructor({
+    io,
+    database,
+    mapsManager,
+    inventorySystem,
+    combatSystem,
+    enemiesById,
+    itemsById,
+    activePlayers,
+    getCurrentSky,
+    serializePlayer
+  }) {
+    this.io = io;
+    this.database = database;
+    this.mapsManager = mapsManager;
+    this.inventorySystem = inventorySystem;
+    this.combatSystem = combatSystem;
+    this.enemiesById = enemiesById;
+    this.itemsById = itemsById;
+    this.activePlayers = activePlayers;
+    this.getCurrentSky = getCurrentSky;
+    this.serializePlayer = serializePlayer;
+
+    this.enemies = [];
+    this.projectiles = [];
+    this.turrets = [];
+    this.zones = [];
+    this.entitySeq = 1;
+    this.lastTickAt = Date.now();
+
+    this.initEnemies();
+  }
+
+  nextId(prefix) {
+    this.entitySeq += 1;
+    return `${prefix}_${this.entitySeq}`;
+  }
+
+  initEnemies() {
+    this.enemies.length = 0;
+    for (const map of this.mapsManager.getAllMaps()) {
+      // Enemies ONLY spawn in adventure maps (safeZone: false)
+      if (map.safeZone) continue;
+      for (const spawn of map.spawns || map.enemySpawns || []) {
+        const def = this.enemiesById[spawn.enemyId];
+        if (!def) continue;
+        this.enemies.push({
+          id: this.nextId(def.id),
+          templateId: def.id,
+          mapId: map.id,
+          nome: def.nome,
+          x: spawn.x,
+          y: spawn.y,
+          homeX: spawn.x,
+          homeY: spawn.y,
+          facing: Math.PI,
+          hp: def.hp,
+          maxHp: def.hp,
+          dano: def.dano,
+          velocidade: def.velocidade,
+          alcance: def.alcance || 44,
+          agro: def.agro || 215,
+          recargaMs: def.recargaMs || 1000,
+          respawnMs: def.respawnMs || 6500,
+          xp: def.xp,
+          goldMin: def.goldMin,
+          goldMax: def.goldMax,
+          lootTable: def.lootTable || [],
+          cor: def.cor || '#dc2626',
+          corDetalhe: def.corDetalhe || '#facc15',
+          alive: true,
+          respawnAt: 0,
+          lastAttackAt: 0,
+          swingUntil: 0,
+          stunnedUntil: 0,
+          rootedUntil: 0,
+          patrolAngle: Math.random() * Math.PI * 2,
+          patrolChangeAt: 0,
+          contributors: new Map()
+        });
+      }
+    }
+  }
+
+  getPlayersInMapObjects(mapId) {
+    const out = [];
+    for (const p of this.activePlayers.values()) {
+      if (p.mapId === mapId) out.push(p);
+    }
+    return out;
+  }
+
+  getPlayersInMap(mapId, now = Date.now()) {
+    return this.getPlayersInMapObjects(mapId).map((p) => this.serializePlayer(p, now));
+  }
+
+  emitVfx(mapId, payload) {
+    this.io.to(this.mapsManager.getRoomName(mapId)).emit('vfx', { mapId, ...payload });
+  }
+
+  emitFloatingText(mapId, x, y, text, color, kind = 'damage') {
+    this.io.to(this.mapsManager.getRoomName(mapId)).emit('floatingText', {
+      mapId,
+      x: round1(x),
+      y: round1(y),
+      text,
+      color,
+      kind
+    });
+  }
+
+  spawnProjectile(proj) {
+    this.projectiles.push({
+      id: this.nextId('proj'),
+      startX: proj.x,
+      startY: proj.y,
+      vx: Math.cos(proj.angle) * proj.speed,
+      vy: Math.sin(proj.angle) * proj.speed,
+      ...proj
+    });
+  }
+
+  spawnZone(zone) {
+    this.zones.push({
+      id: this.nextId('zone'),
+      nextTickAt: Date.now() + 900,
+      ...zone
+    });
+  }
+
+  spawnTurret(turret) {
+    for (let i = this.turrets.length - 1; i >= 0; i -= 1) {
+      if (this.turrets[i].ownerId === turret.ownerId) {
+        this.turrets.splice(i, 1);
+      }
+    }
+
+    const map = this.mapsManager.getMap(turret.mapId);
+    const tx = Math.max(20, Math.min(map.width - 20, turret.x));
+    const ty = Math.max(20, Math.min(map.height - 20, turret.y));
+    const placeX = this.mapsManager.isWalkable(turret.mapId, tx, ty, 12) ? tx : map.spawn.x;
+    const placeY = this.mapsManager.isWalkable(turret.mapId, tx, ty, 12) ? ty : map.spawn.y;
+
+    this.turrets.push({
+      id: this.nextId('turret'),
+      ...turret,
+      x: placeX,
+      y: placeY,
+      nextFireAt: Date.now() + 220
+    });
+
+    this.emitVfx(turret.mapId, {
+      type: 'ring',
+      x: round1(placeX),
+      y: round1(placeY),
+      radius: 42,
+      color: turret.color
+    });
+  }
+
+  removePlayerEntities(socketId) {
+    for (let i = this.turrets.length - 1; i >= 0; i -= 1) {
+      if (this.turrets[i].ownerId === socketId) {
+        this.turrets.splice(i, 1);
+      }
+    }
+  }
+
+  healPlayer(player, amount) {
+    if (!player || player.dead || amount <= 0) return;
+    const before = player.hp;
+    player.hp = Math.min(player.maxHp, player.hp + Math.round(amount));
+    const healed = player.hp - before;
+    if (healed > 0) {
+      this.emitFloatingText(player.mapId, player.x, player.y - 22, `+${healed}`, '#4ade80', 'heal');
+    }
+  }
+
+  awardXpAndLoot(player, enemy, isKiller, now) {
+    if (!player || !this.activePlayers.has(player.socketId)) return;
+
+    const baseXp = isKiller ? enemy.xp : Math.round(enemy.xp * 0.55);
+    const gainedXp = Math.max(1, Math.round(baseXp * (player.stats.xpMultiplier || 1)));
+    player.xp += gainedXp;
+    this.emitFloatingText(player.mapId, player.x, player.y - 26, `+${gainedXp} XP`, '#fde047', 'xp');
+
+    let leveledUp = false;
+    const newlyUnlockedAll = [];
+    while (player.xp >= xpForNextLevel(player.level)) {
+      player.xp -= xpForNextLevel(player.level);
+      player.level += 1;
+      player.statPoints = (player.statPoints || 0) + 1;
+      this.inventorySystem.recalculatePlayerStats(player);
+      player.hp = player.maxHp;
+      player.mp = player.maxMp;
+      const unlocked = this.combatSystem.syncUnlockedSkills(player);
+      newlyUnlockedAll.push(...unlocked);
+      leveledUp = true;
+    }
+
+    if (leveledUp) {
+      this.emitFloatingText(player.mapId, player.x, player.y - 44, `NÍVEL ${player.level}! (+1 PT)`, '#38bdf8', 'levelup');
+      this.emitVfx(player.mapId, {
+        type: 'levelup',
+        x: round1(player.x),
+        y: round1(player.y),
+        radius: 56,
+        color: '#38bdf8'
+      });
+      this.io.emit('chat', {
+        system: true,
+        text: `${player.name} alcançou o Nível ${player.level}! (+1 ponto de atributo disponível na Ficha [C]).`
+      });
+      if (newlyUnlockedAll.length > 0) {
+        const sock = this.io.sockets.sockets.get(player.socketId);
+        if (sock) {
+          sock.emit('chat', {
+            system: true,
+            text: `Novas habilidades liberadas no Grimório (K): ${newlyUnlockedAll.map((s) => s.nome).join(', ')}!`
+          });
+        }
+      }
+    }
+
+    if (isKiller) {
+      const goldDrop =
+        enemy.goldMin + Math.floor(Math.random() * Math.max(1, enemy.goldMax - enemy.goldMin + 1));
+      player.gold += goldDrop;
+      this.emitFloatingText(player.mapId, player.x + 14, player.y - 14, `+${goldDrop} Ouro`, '#facc15', 'gold');
+
+      const droppedNames = [];
+      for (const entry of enemy.lootTable || []) {
+        if (Math.random() <= entry.chance) {
+          const item = this.itemsById[entry.itemId];
+          if (!item) continue;
+          if (this.inventorySystem.addItemToInventory(player, item.id)) {
+            droppedNames.push(item.nome);
+          } else {
+            const sock = this.io.sockets.sockets.get(player.socketId);
+            if (sock) {
+              sock.emit('errorMsg', `Mochila cheia! Não foi possível coletar ${item.nome}.`);
+            }
+          }
+        }
+      }
+
+      const sock = this.io.sockets.sockets.get(player.socketId);
+      if (sock) {
+        const dropText = droppedNames.length
+          ? ` e obteve: ${droppedNames.join(', ')}!`
+          : '.';
+        sock.emit('chat', {
+          system: true,
+          text: `Você derrotou ${enemy.nome} (+${gainedXp} XP, +${goldDrop} Ouro)${dropText}`
+        });
+      }
+    }
+
+    Promise.resolve(this.database.saveCharacterState(player)).catch((err) => {
+      console.error('Erro ao salvar personagem após combate:', err.message);
+    });
+  }
+
+  getEnemyCurseMultiplier(enemy, now) {
+    let mult = 1;
+    for (const z of this.zones) {
+      if (z.mapId !== enemy.mapId || z.kind !== 'curse' || z.expiresAt <= now) continue;
+      if (Math.hypot(enemy.x - z.x, enemy.y - z.y) <= z.radius + ENEMY_RADIUS) {
+        mult = Math.max(mult, z.damageMultiplier || 1.35);
+      }
+    }
+    return mult;
+  }
+
+  damageEnemy(enemy, attacker, rawDamage, now, options = {}) {
+    if (!enemy || !enemy.alive) return;
+
+    const critChance = attacker && attacker.stats ? attacker.stats.critChance : 0.1;
+    const isCrit = Boolean(options.guaranteedCrit) || Math.random() < critChance;
+    const curseMult = this.getEnemyCurseMultiplier(enemy, now);
+    const finalDamage = Math.max(
+      1,
+      Math.round(rawDamage * (isCrit ? this.combatSystem.CRIT_MULTIPLIER : 1) * curseMult)
+    );
+
+    enemy.hp = Math.max(0, enemy.hp - finalDamage);
+    if (attacker) {
+      attacker.lastCombatAt = now;
+      enemy.contributors.set(attacker.socketId, now);
+    }
+
+    this.emitFloatingText(
+      enemy.mapId,
+      enemy.x + (Math.random() - 0.5) * 14,
+      enemy.y - 18,
+      isCrit ? `${finalDamage}!` : `${finalDamage}`,
+      options.color || (isCrit ? '#facc15' : '#ffffff'),
+      isCrit ? 'crit' : 'damage'
+    );
+
+    if (options.knockback && attacker) {
+      const dx = enemy.x - attacker.x;
+      const dy = enemy.y - attacker.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      for (let i = 0; i < 4; i += 1) {
+        this.mapsManager.moveEntity(
+          enemy,
+          (dx / dist) * (options.knockback / 4),
+          (dy / dist) * (options.knockback / 4),
+          ENEMY_RADIUS
+        );
+      }
+    }
+
+    if (options.stunMs) {
+      enemy.stunnedUntil = Math.max(enemy.stunnedUntil, now + options.stunMs);
+      this.emitFloatingText(enemy.mapId, enemy.x, enemy.y - 34, 'ATORDOADO', '#2dd4bf', 'status');
+    }
+
+    if (options.rootMs) {
+      enemy.rootedUntil = Math.max(enemy.rootedUntil, now + options.rootMs);
+      this.emitFloatingText(enemy.mapId, enemy.x, enemy.y - 34, 'PRESO', '#4ade80', 'status');
+    }
+
+    if (enemy.hp <= 0) {
+      enemy.alive = false;
+      enemy.respawnAt = now + enemy.respawnMs;
+      enemy.stunnedUntil = 0;
+      enemy.rootedUntil = 0;
+
+      if (attacker) {
+        this.awardXpAndLoot(attacker, enemy, true, now);
+      }
+      for (const [contribId, hitAt] of enemy.contributors.entries()) {
+        if (attacker && contribId === attacker.socketId) continue;
+        if (now - hitAt > 10000) continue;
+        const ally = this.activePlayers.get(contribId);
+        if (ally && ally.mapId === enemy.mapId) {
+          this.awardXpAndLoot(ally, enemy, false, now);
+        }
+      }
+      enemy.contributors.clear();
+    }
+  }
+
+  damagePlayer(player, enemy, rawDamage, now) {
+    if (!player || player.dead || now < (player.invulnUntil || 0)) return;
+    const mods = this.combatSystem.getPlayerCombatModifiers(player, now);
+    const def = (player.stats && player.stats.def) || 0;
+    const armorFactor = 100 / (100 + def * 5);
+    const reduced = Math.max(1, Math.round(rawDamage * armorFactor * (1 - mods.damageReduction)));
+
+    player.hp = Math.max(0, player.hp - reduced);
+    player.lastCombatAt = now;
+    this.emitFloatingText(player.mapId, player.x, player.y - 18, `-${reduced}`, '#f87171', 'hurt');
+
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    this.mapsManager.moveEntity(player, (dx / dist) * 10, (dy / dist) * 10, PLAYER_RADIUS);
+
+    if (player.hp <= 0) {
+      player.dead = true;
+      player.respawnAt = now + PLAYER_RESPAWN_MS;
+      player.input = { up: false, down: false, left: false, right: false };
+      this.io.emit('chat', {
+        system: true,
+        text: `${player.name} tombou diante de ${enemy.nome} e despertará em Porto Valenmar.`
+      });
+    }
+  }
+
+  detonateProjectile(proj, now) {
+    const owner = this.activePlayers.get(proj.ownerId) || null;
+    this.emitVfx(proj.mapId, {
+      type: 'explosion',
+      x: round1(proj.x),
+      y: round1(proj.y),
+      radius: proj.explosionRadius,
+      color: proj.color
+    });
+    for (const enemy of this.enemies) {
+      if (!enemy.alive || enemy.mapId !== proj.mapId) continue;
+      if (Math.hypot(enemy.x - proj.x, enemy.y - proj.y) <= proj.explosionRadius + ENEMY_RADIUS) {
+        this.damageEnemy(enemy, owner, proj.damage, now, { color: proj.color });
+      }
+    }
+  }
+
+  tick(dt, now) {
+    // 1. Update players (movement, passive regen, portals, respawn)
+    for (const player of this.activePlayers.values()) {
+      const map = this.mapsManager.getMap(player.mapId);
+
+      if (player.dead) {
+        if (now >= player.respawnAt) {
+          player.dead = false;
+          player.hp = player.maxHp;
+          player.mp = player.maxMp;
+          player.invulnUntil = now + 1500;
+          const safeMap = this.mapsManager.getMap(this.mapsManager.getDefaultMapId());
+          const sock = this.io.sockets.sockets.get(player.socketId);
+          if (sock && player.mapId !== safeMap.id) {
+            this.mapsManager.teleportPlayer({
+              io: this.io,
+              socket: sock,
+              player,
+              portal: {
+                targetMapId: safeMap.id,
+                targetX: safeMap.spawn.x,
+                targetY: safeMap.spawn.y
+              },
+              database: this.database,
+              getPlayersInMap: (mid) => this.getPlayersInMap(mid, now),
+              serializePlayer: (p) => this.serializePlayer(p, now),
+              currentSky: this.getCurrentSky()
+            });
+          } else {
+            player.x = safeMap.spawn.x;
+            player.y = safeMap.spawn.y;
+          }
+        }
+        continue;
+      }
+
+      // Passive HP regen (only out of combat or in safeZone) and passive MP regen
+      const outOfCombat = map.safeZone || now - (player.lastCombatAt || 0) >= 5000;
+      const hpRegenRate = map.safeZone ? 6 : outOfCombat ? 2.2 : 0;
+      const mpRegenRate = map.safeZone ? 8 : 3.2;
+      player.regenHpCarry = (player.regenHpCarry || 0) + hpRegenRate * dt;
+      player.regenMpCarry = (player.regenMpCarry || 0) + mpRegenRate * dt;
+      if (player.regenHpCarry >= 1) {
+        const gain = Math.floor(player.regenHpCarry);
+        player.regenHpCarry -= gain;
+        player.hp = Math.min(player.maxHp, player.hp + gain);
+      }
+      if (player.regenMpCarry >= 1) {
+        const gain = Math.floor(player.regenMpCarry);
+        player.regenMpCarry -= gain;
+        player.mp = Math.min(player.maxMp, player.mp + gain);
+      }
+
+      // Movement
+      let ix = 0;
+      let iy = 0;
+      if (player.input.left) ix -= 1;
+      if (player.input.right) ix += 1;
+      if (player.input.up) iy -= 1;
+      if (player.input.down) iy += 1;
+      const len = Math.hypot(ix, iy);
+      if (len > 0) {
+        const mods = this.combatSystem.getPlayerCombatModifiers(player, now);
+        const speed = Math.round((player.stats.speed || 168) * mods.speedMult);
+        const nx = ix / len;
+        const ny = iy / len;
+        player.facing = Math.atan2(ny, nx);
+        this.mapsManager.moveEntity(player, nx * speed * dt, ny * speed * dt, PLAYER_RADIUS);
+      }
+
+      // Portal check
+      if (now >= (player.portalCooldownUntil || 0)) {
+        const portal = this.mapsManager.findPortalCollision(player, PLAYER_RADIUS);
+        if (portal) {
+          const sock = this.io.sockets.sockets.get(player.socketId);
+          if (sock) {
+            this.mapsManager.teleportPlayer({
+              io: this.io,
+              socket: sock,
+              player,
+              portal,
+              database: this.database,
+              getPlayersInMap: (mid) => this.getPlayersInMap(mid, now),
+              serializePlayer: (p) => this.serializePlayer(p, now),
+              currentSky: this.getCurrentSky()
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Active zones
+    for (let i = this.zones.length - 1; i >= 0; i -= 1) {
+      const z = this.zones[i];
+      if (now >= z.expiresAt) {
+        this.zones.splice(i, 1);
+        continue;
+      }
+      if (z.kind === 'curse' && now >= z.nextTickAt) {
+        z.nextTickAt = now + 1000;
+        const owner = this.activePlayers.get(z.ownerId) || null;
+        for (const enemy of this.enemies) {
+          if (!enemy.alive || enemy.mapId !== z.mapId) continue;
+          if (Math.hypot(enemy.x - z.x, enemy.y - z.y) <= z.radius + ENEMY_RADIUS) {
+            this.damageEnemy(enemy, owner, z.dotDamage, now, { color: '#c084fc' });
+          }
+        }
+      }
+    }
+
+    // 3. Runic Turrets (Artífice)
+    for (let i = this.turrets.length - 1; i >= 0; i -= 1) {
+      const t = this.turrets[i];
+      if (now >= t.expiresAt) {
+        this.turrets.splice(i, 1);
+        continue;
+      }
+      if (now < t.nextFireAt) continue;
+
+      let closest = null;
+      let bestDist = Infinity;
+      for (const enemy of this.enemies) {
+        if (!enemy.alive || enemy.mapId !== t.mapId) continue;
+        const dist = Math.hypot(enemy.x - t.x, enemy.y - t.y);
+        if (dist <= t.range && dist < bestDist) {
+          bestDist = dist;
+          closest = enemy;
+        }
+      }
+      if (closest) {
+        t.nextFireAt = now + t.fireIntervalMs;
+        const angle = Math.atan2(closest.y - t.y, closest.x - t.x);
+        this.spawnProjectile({
+          ownerId: t.ownerId,
+          mapId: t.mapId,
+          x: t.x,
+          y: t.y - 6,
+          angle,
+          speed: 480,
+          range: t.range + 20,
+          radius: 5,
+          damage: t.damage,
+          color: '#38bdf8',
+          kind: 'rune_bolt'
+        });
+      }
+    }
+
+    // 4. Projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i -= 1) {
+      const pr = this.projectiles[i];
+      const map = this.mapsManager.getMap(pr.mapId);
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+
+      const traveled = Math.hypot(pr.x - pr.startX, pr.y - pr.startY);
+      const out = pr.x < 0 || pr.y < 0 || pr.x > map.width || pr.y > map.height;
+
+      let hitEnemy = null;
+      for (const enemy of this.enemies) {
+        if (!enemy.alive || enemy.mapId !== pr.mapId) continue;
+        if (Math.hypot(enemy.x - pr.x, enemy.y - pr.y) <= ENEMY_RADIUS + pr.radius) {
+          hitEnemy = enemy;
+          break;
+        }
+      }
+
+      if (hitEnemy) {
+        if (pr.explosionRadius > 0) {
+          this.detonateProjectile(pr, now);
+        } else {
+          const owner = this.activePlayers.get(pr.ownerId) || null;
+          this.damageEnemy(hitEnemy, owner, pr.damage, now, {
+            stunMs: pr.stunMs || 0,
+            color: pr.color
+          });
+        }
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (traveled >= pr.range || out) {
+        if (pr.explosionRadius > 0) {
+          this.detonateProjectile(pr, now);
+        }
+        this.projectiles.splice(i, 1);
+      }
+    }
+
+    // 5. Enemy AI (only in non-safeZone maps)
+    for (const enemy of this.enemies) {
+      const map = this.mapsManager.getMap(enemy.mapId);
+      if (!map || map.safeZone) continue;
+
+      if (!enemy.alive) {
+        if (now >= enemy.respawnAt) {
+          enemy.alive = true;
+          enemy.hp = enemy.maxHp;
+          enemy.x = enemy.homeX;
+          enemy.y = enemy.homeY;
+          enemy.contributors.clear();
+        }
+        continue;
+      }
+
+      if (now < enemy.stunnedUntil) continue;
+      const rooted = now < enemy.rootedUntil;
+
+      let target = null;
+      let bestDist = Infinity;
+      for (const p of this.activePlayers.values()) {
+        if (p.dead || p.mapId !== enemy.mapId) continue;
+        const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
+        if (dist <= enemy.agro && dist < bestDist) {
+          bestDist = dist;
+          target = p;
+        }
+      }
+
+      const distHome = Math.hypot(enemy.x - enemy.homeX, enemy.y - enemy.homeY);
+
+      if (target && distHome < 310) {
+        const dx = target.x - enemy.x;
+        const dy = target.y - enemy.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        enemy.facing = Math.atan2(dy, dx);
+
+        if (!rooted && dist > enemy.alcance - 6) {
+          const step = Math.min(dist - (enemy.alcance - 10), enemy.velocidade * dt);
+          this.mapsManager.moveEntity(enemy, (dx / dist) * step, (dy / dist) * step, ENEMY_RADIUS);
+        }
+
+        if (dist <= enemy.alcance && now - enemy.lastAttackAt >= enemy.recargaMs) {
+          enemy.lastAttackAt = now;
+          enemy.swingUntil = now + 220;
+          this.damagePlayer(target, enemy, enemy.dano, now);
+        }
+      } else if (!rooted) {
+        if (distHome > 54) {
+          const dx = enemy.homeX - enemy.x;
+          const dy = enemy.homeY - enemy.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          enemy.facing = Math.atan2(dy, dx);
+          this.mapsManager.moveEntity(
+            enemy,
+            (dx / dist) * (enemy.velocidade * 0.55) * dt,
+            (dy / dist) * (enemy.velocidade * 0.55) * dt,
+            ENEMY_RADIUS
+          );
+        } else {
+          if (now >= enemy.patrolChangeAt) {
+            enemy.patrolChangeAt = now + 1800 + Math.random() * 1400;
+            enemy.patrolAngle = Math.random() * Math.PI * 2;
+          }
+          const px = Math.cos(enemy.patrolAngle) * (enemy.velocidade * 0.24) * dt;
+          const py = Math.sin(enemy.patrolAngle) * (enemy.velocidade * 0.24) * dt;
+          if (Math.hypot(enemy.x + px - enemy.homeX, enemy.y + py - enemy.homeY) <= 54) {
+            enemy.facing = enemy.patrolAngle;
+            this.mapsManager.moveEntity(enemy, px, py, ENEMY_RADIUS);
+          }
+        }
+      }
+    }
+
+    // 6. Broadcast room-scoped state per map
+    const sky = this.getCurrentSky();
+    for (const map of this.mapsManager.getAllMaps()) {
+      const mapId = map.id;
+      const room = this.mapsManager.getRoomName(mapId);
+      this.io.to(room).emit('mapState', {
+        mapId,
+        sky,
+        players: this.getPlayersInMap(mapId, now),
+        enemies: this.enemies
+          .filter((e) => e.mapId === mapId)
+          .map((e) => ({
+            id: e.id,
+            nome: e.nome,
+            x: round1(e.x),
+            y: round1(e.y),
+            facing: round1(e.facing),
+            hp: e.hp,
+            maxHp: e.maxHp,
+            cor: e.cor,
+            corDetalhe: e.corDetalhe,
+            alive: e.alive,
+            respawnMs: e.alive ? 0 : Math.max(0, e.respawnAt - now),
+            swingMs: Math.max(0, e.swingUntil - now),
+            stunned: now < e.stunnedUntil,
+            rooted: now < e.rootedUntil
+          })),
+        projectiles: this.projectiles
+          .filter((p) => p.mapId === mapId)
+          .map((p) => ({
+            id: p.id,
+            x: round1(p.x),
+            y: round1(p.y),
+            angle: round1(p.angle),
+            radius: p.radius,
+            color: p.color,
+            kind: p.kind
+          })),
+        turrets: this.turrets
+          .filter((t) => t.mapId === mapId)
+          .map((t) => ({
+            id: t.id,
+            x: round1(t.x),
+            y: round1(t.y),
+            remainingMs: Math.max(0, t.expiresAt - now),
+            color: t.color
+          })),
+        zones: this.zones
+          .filter((z) => z.mapId === mapId)
+          .map((z) => ({
+            id: z.id,
+            kind: z.kind,
+            x: round1(z.x),
+            y: round1(z.y),
+            radius: z.radius,
+            color: z.color
+          }))
+      });
+    }
+  }
+
+  start() {
+    this.lastTickAt = Date.now();
+    this.timer = setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min(0.05, (now - this.lastTickAt) / 1000);
+      this.lastTickAt = now;
+      this.tick(dt, now);
+    }, TICK_MS);
+  }
+
+  stop() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+}
+
+module.exports = {
+  WorldEngine,
+  xpForNextLevel
+};

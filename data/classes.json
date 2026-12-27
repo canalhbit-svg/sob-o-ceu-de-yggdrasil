@@ -1,0 +1,262 @@
+[
+  {
+    "id": "barbaro",
+    "nome": "Bárbaro",
+    "atributoPrincipal": "FOR",
+    "atributosSecundarios": ["CON"],
+    "hpBase": 135,
+    "mpBase": 40,
+    "velocidade": 168,
+    "alcanceAtaque": 56,
+    "danoBase": 17,
+    "cor": "#dc2626",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Fúria",
+      "tipo": "self_buff",
+      "cooldownMs": 12000,
+      "descricao": "Aumenta o dano causado e reduz o dano recebido por 6 segundos."
+    }
+  },
+  {
+    "id": "bardo",
+    "nome": "Bardo",
+    "atributoPrincipal": "CAR",
+    "atributosSecundarios": ["DES"],
+    "hpBase": 100,
+    "mpBase": 65,
+    "velocidade": 174,
+    "alcanceAtaque": 210,
+    "danoBase": 13,
+    "cor": "#d946ef",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Inspiração Bárdica",
+      "tipo": "ally_buff",
+      "cooldownMs": 11000,
+      "descricao": "Concede bônus de velocidade e dano a aliados próximos por 6 segundos."
+    }
+  },
+  {
+    "id": "bruxo",
+    "nome": "Bruxo",
+    "atributoPrincipal": "CAR",
+    "atributosSecundarios": ["CON"],
+    "hpBase": 98,
+    "mpBase": 70,
+    "velocidade": 165,
+    "alcanceAtaque": 290,
+    "danoBase": 15,
+    "cor": "#7c3aed",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Maldição das Sombras",
+      "tipo": "curse_zone",
+      "cooldownMs": 11500,
+      "descricao": "Marca uma área sombria aumentando o dano sofrido pelos inimigos dentro dela."
+    }
+  },
+  {
+    "id": "clerigo",
+    "nome": "Clérigo",
+    "atributoPrincipal": "SAB",
+    "atributosSecundarios": ["CON"],
+    "hpBase": 114,
+    "mpBase": 70,
+    "velocidade": 162,
+    "alcanceAtaque": 74,
+    "danoBase": 14,
+    "cor": "#eab308",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Onda de Cura",
+      "tipo": "aoe_heal",
+      "cooldownMs": 10000,
+      "descricao": "Emite uma onda sagrada que restaura HP de aliados ao redor."
+    }
+  },
+  {
+    "id": "druida",
+    "nome": "Druida",
+    "atributoPrincipal": "SAB",
+    "atributosSecundarios": ["INT"],
+    "hpBase": 108,
+    "mpBase": 70,
+    "velocidade": 168,
+    "alcanceAtaque": 215,
+    "danoBase": 13,
+    "cor": "#16a34a",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Vinhas Prendedoras",
+      "tipo": "aoe_root",
+      "cooldownMs": 10500,
+      "descricao": "Invoca raízes que imobilizam inimigos e causam dano natural em área."
+    }
+  },
+  {
+    "id": "feiticeiro",
+    "nome": "Feiticeiro",
+    "atributoPrincipal": "CAR",
+    "atributosSecundarios": ["CON"],
+    "hpBase": 92,
+    "mpBase": 80,
+    "velocidade": 166,
+    "alcanceAtaque": 285,
+    "danoBase": 16,
+    "cor": "#f43f5e",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Explosão Caótica",
+      "tipo": "aoe_damage",
+      "cooldownMs": 10500,
+      "descricao": "Libera uma descarga de energia arcana com alto dano em área."
+    }
+  },
+  {
+    "id": "guerreiro",
+    "nome": "Guerreiro",
+    "atributoPrincipal": "FOR",
+    "atributosSecundarios": ["DES"],
+    "hpBase": 126,
+    "mpBase": 45,
+    "velocidade": 168,
+    "alcanceAtaque": 56,
+    "danoBase": 16,
+    "cor": "#3b82f6",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Surto de Ação",
+      "tipo": "flurry_heal",
+      "cooldownMs": 10500,
+      "descricao": "Desfere uma rajada rápida de golpes e recupera parte do próprio HP."
+    }
+  },
+  {
+    "id": "ladino",
+    "nome": "Ladino",
+    "atributoPrincipal": "DES",
+    "atributosSecundarios": ["INT"],
+    "hpBase": 102,
+    "mpBase": 50,
+    "velocidade": 186,
+    "alcanceAtaque": 48,
+    "danoBase": 14,
+    "cor": "#475569",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Passo Sombrio",
+      "tipo": "dash_crit",
+      "cooldownMs": 8500,
+      "descricao": "Investida veloz pelas sombras seguida de um golpe com crítico garantido."
+    }
+  },
+  {
+    "id": "mago",
+    "nome": "Mago",
+    "atributoPrincipal": "INT",
+    "atributosSecundarios": ["SAB"],
+    "hpBase": 90,
+    "mpBase": 85,
+    "velocidade": 164,
+    "alcanceAtaque": 300,
+    "danoBase": 16,
+    "cor": "#f97316",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Bola de Fogo",
+      "tipo": "fireball",
+      "cooldownMs": 10000,
+      "descricao": "Lança uma esfera flamejante que detona em uma grande explosão elemental."
+    }
+  },
+  {
+    "id": "monge",
+    "nome": "Monge",
+    "atributoPrincipal": "DES",
+    "atributosSecundarios": ["SAB"],
+    "hpBase": 110,
+    "mpBase": 55,
+    "velocidade": 192,
+    "alcanceAtaque": 46,
+    "danoBase": 12,
+    "cor": "#14b8a6",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Rajada de Golpes",
+      "tipo": "knockback_stun",
+      "cooldownMs": 9000,
+      "descricao": "Sequência marcial ultrarrápida que empurra e atordoa os inimigos."
+    }
+  },
+  {
+    "id": "paladino",
+    "nome": "Paladino",
+    "atributoPrincipal": "FOR",
+    "atributosSecundarios": ["CAR"],
+    "hpBase": 128,
+    "mpBase": 55,
+    "velocidade": 162,
+    "alcanceAtaque": 58,
+    "danoBase": 16,
+    "cor": "#f59e0b",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Destruição Divina",
+      "tipo": "smite_heal",
+      "cooldownMs": 10500,
+      "descricao": "Golpe radiante pesado que cura aliados colados ao Paladino."
+    }
+  },
+  {
+    "id": "patrulheiro",
+    "nome": "Patrulheiro",
+    "atributoPrincipal": "DES",
+    "atributosSecundarios": ["SAB"],
+    "hpBase": 110,
+    "mpBase": 55,
+    "velocidade": 178,
+    "alcanceAtaque": 310,
+    "danoBase": 14,
+    "cor": "#10b981",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Chuva de Flechas",
+      "tipo": "cone_projectiles",
+      "cooldownMs": 8500,
+      "descricao": "Dispara múltiplos projéteis simultâneos em cone à frente."
+    }
+  },
+  {
+    "id": "artifice",
+    "nome": "Artífice",
+    "atributoPrincipal": "INT",
+    "atributosSecundarios": ["CON"],
+    "hpBase": 108,
+    "mpBase": 70,
+    "velocidade": 168,
+    "alcanceAtaque": 265,
+    "danoBase": 14,
+    "cor": "#0ea5e9",
+    "multiclass": false,
+    "subclasse": null,
+    "habilidadeEspecial": {
+      "nome": "Torre Rúnica",
+      "tipo": "summon_turret",
+      "cooldownMs": 12500,
+      "descricao": "Invoca uma torre rúnica no chão por 6 segundos que atira automaticamente em inimigos próximos."
+    }
+  }
+]

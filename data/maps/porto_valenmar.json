@@ -1,0 +1,66 @@
+{
+  "id": "porto_valenmar",
+  "nome": "Porto Valenmar",
+  "subtitulo": "Porto Seguro da Costa Sul",
+  "theme": "porto",
+  "safeZone": true,
+  "width": 800,
+  "height": 460,
+  "grassEndY": 310,
+  "seaStartY": 334,
+  "spawn": { "x": 400, "y": 190 },
+  "piers": [
+    { "x": 318, "y": 304, "w": 164, "h": 136 }
+  ],
+  "obstacles": [],
+  "caixaMisteriosa": {
+    "x": 442,
+    "y": 394,
+    "w": 26,
+    "h": 26,
+    "nome": "Caixa Misteriosa",
+    "glowColor": "#38bdf8",
+    "coreColor": "#1d4ed8",
+    "descricao": "Uma caixa antiga repousa no cais, emitindo um leve brilho azul-safira."
+  },
+  "portals": [
+    {
+      "id": "portal_valenmar_para_cabo",
+      "label": "Cabo dos Naufrágios →",
+      "x": 766,
+      "y": 192,
+      "w": 30,
+      "h": 76,
+      "targetMapId": "cabo_dos_naufragios",
+      "targetX": 60,
+      "targetY": 230,
+      "color": "#38bdf8"
+    }
+  ],
+  "decoracoes": {
+    "arbustos": [
+      { "x": 64, "y": 72, "r": 22 },
+      { "x": 102, "y": 56, "r": 17 },
+      { "x": 718, "y": 74, "r": 24 },
+      { "x": 678, "y": 58, "r": 18 },
+      { "x": 396, "y": 46, "r": 20 }
+    ],
+    "pedras": [
+      { "x": 74, "y": 292, "r": 16 },
+      { "x": 110, "y": 304, "r": 11 },
+      { "x": 670, "y": 296, "r": 16 }
+    ],
+    "barris": [
+      { "x": 336, "y": 324 },
+      { "x": 354, "y": 334 },
+      { "x": 462, "y": 320 }
+    ],
+    "postes": [
+      { "x": 324, "y": 308 },
+      { "x": 476, "y": 308 },
+      { "x": 220, "y": 160 },
+      { "x": 580, "y": 160 }
+    ],
+    "barco": { "x": 532, "y": 388, "w": 78, "h": 28 }
+  }
+}

@@ -1,0 +1,165 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const MAPS_DIR = path.join(__dirname, '..', 'data', 'maps');
+const DEFAULT_MAP_ID = 'porto_valenmar';
+
+class MapsManager {
+  constructor() {
+    this.maps = new Map();
+    this.loadMaps();
+  }
+
+  loadMaps() {
+    this.maps.clear();
+    if (!fs.existsSync(MAPS_DIR)) {
+      throw new Error(`Diretório de mapas não encontrado: ${MAPS_DIR}`);
+    }
+    const files = fs.readdirSync(MAPS_DIR).filter((file) => file.endsWith('.json'));
+    for (const file of files) {
+      const fullPath = path.join(MAPS_DIR, file);
+      const mapData = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      if (!mapData.id) {
+        mapData.id = path.basename(file, '.json');
+      }
+      this.maps.set(mapData.id, mapData);
+    }
+
+    if (!this.maps.has(DEFAULT_MAP_ID)) {
+      throw new Error(`Mapa padrão '${DEFAULT_MAP_ID}' não foi encontrado em ${MAPS_DIR}`);
+    }
+  }
+
+  getDefaultMapId() {
+    return DEFAULT_MAP_ID;
+  }
+
+  getMap(mapId) {
+    return this.maps.get(mapId) || this.maps.get(DEFAULT_MAP_ID);
+  }
+
+  getAllMaps() {
+    return Array.from(this.maps.values());
+  }
+
+  getRoomName(mapId) {
+    return `map:${mapId}`;
+  }
+
+  circleIntersectsRect(cx, cy, radius, rect) {
+    const nx = Math.max(rect.x, Math.min(cx, rect.x + rect.w));
+    const ny = Math.max(rect.y, Math.min(cy, rect.y + rect.h));
+    const dx = cx - nx;
+    const dy = cy - ny;
+    return dx * dx + dy * dy < radius * radius;
+  }
+
+  isWalkable(mapId, x, y, radius) {
+    const map = this.getMap(mapId);
+    if (!map) return false;
+
+    if (x < radius || y < radius || x > map.width - radius || y > map.height - radius) {
+      return false;
+    }
+
+    if (map.caixaMisteriosa && this.circleIntersectsRect(x, y, radius * 0.85, map.caixaMisteriosa)) {
+      return false;
+    }
+
+    for (const obstacle of map.obstacles || []) {
+      if (this.circleIntersectsRect(x, y, radius * 0.85, obstacle)) {
+        return false;
+      }
+    }
+
+    if (typeof map.seaStartY === 'number' && y + radius * 0.45 > map.seaStartY) {
+      const onPier = (map.piers || []).some(
+        (pier) =>
+          x >= pier.x + radius * 0.4 &&
+          x <= pier.x + pier.w - radius * 0.4 &&
+          y >= pier.y &&
+          y <= pier.y + pier.h - radius * 0.4
+      );
+      if (!onPier) return false;
+    }
+
+    return true;
+  }
+
+  moveEntity(entity, dx, dy, radius) {
+    if (dx && this.isWalkable(entity.mapId, entity.x + dx, entity.y, radius)) {
+      entity.x += dx;
+    }
+    if (dy && this.isWalkable(entity.mapId, entity.x, entity.y + dy, radius)) {
+      entity.y += dy;
+    }
+  }
+
+  findPortalCollision(entity, radius) {
+    const map = this.getMap(entity.mapId);
+    if (!map || !Array.isArray(map.portals)) return null;
+
+    for (const portal of map.portals) {
+      if (this.circleIntersectsRect(entity.x, entity.y, radius, portal)) {
+        return portal;
+      }
+    }
+    return null;
+  }
+
+  joinMapRoom(socket, mapId) {
+    socket.join(this.getRoomName(mapId));
+  }
+
+  leaveMapRoom(socket, mapId) {
+    socket.leave(this.getRoomName(mapId));
+  }
+
+  teleportPlayer({ io, socket, player, portal, database, getPlayersInMap, serializePlayer, currentSky }) {
+    const targetMap = this.maps.get(portal.targetMapId);
+    if (!targetMap) return false;
+
+    const oldMapId = player.mapId;
+    this.leaveMapRoom(socket, oldMapId);
+
+    player.mapId = targetMap.id;
+    player.x = typeof portal.targetX === 'number' ? portal.targetX : targetMap.spawn.x;
+    player.y = typeof portal.targetY === 'number' ? portal.targetY : targetMap.spawn.y;
+    player.portalCooldownUntil = Date.now() + 900;
+
+    this.joinMapRoom(socket, targetMap.id);
+    Promise.resolve(database.saveCharacterState(player)).catch((err) => {
+      console.error('Erro ao salvar teleporte no banco:', err.message);
+    });
+
+    socket.emit('mapChanged', {
+      map: targetMap,
+      player: serializePlayer(player),
+      players: getPlayersInMap(targetMap.id),
+      sky: currentSky
+    });
+
+    io.to(this.getRoomName(oldMapId)).emit('mapState', {
+      mapId: oldMapId,
+      sky: currentSky,
+      players: getPlayersInMap(oldMapId)
+    });
+
+    io.to(this.getRoomName(targetMap.id)).emit('mapState', {
+      mapId: targetMap.id,
+      sky: currentSky,
+      players: getPlayersInMap(targetMap.id)
+    });
+
+    socket.emit('chat', {
+      system: true,
+      text: `Você entrou em ${targetMap.nome} (${targetMap.safeZone ? 'Zona Segura' : 'Zona de Aventura'}).`
+    });
+
+    return true;
+  }
+}
+
+module.exports = MapsManager;

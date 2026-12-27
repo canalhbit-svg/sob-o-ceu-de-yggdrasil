@@ -1,0 +1,468 @@
+[
+  {
+    "id": "espada_curta",
+    "nome": "Espada Curta",
+    "slot": "arma",
+    "weaponType": "espada",
+    "twoHanded": false,
+    "alcance": 58,
+    "statsBonus": { "atk": 6, "crit": 0.02 },
+    "valorOuro": 15,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["guerreiro", "paladino", "ladino", "bardo", "patrulheiro", "barbaro"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Lâmina leve e equilibrada, ideal para combates ágeis."
+  },
+  {
+    "id": "machado_grande",
+    "nome": "Machado Grande",
+    "slot": "arma",
+    "weaponType": "machado",
+    "twoHanded": true,
+    "alcance": 64,
+    "statsBonus": { "atk": 11, "hp": 10 },
+    "valorOuro": 22,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["barbaro", "guerreiro", "paladino"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Machado pesado de duas mãos que desfere golpes devastadores."
+  },
+  {
+    "id": "adaga_costeira",
+    "nome": "Adaga",
+    "slot": "arma",
+    "weaponType": "adaga",
+    "twoHanded": false,
+    "alcance": 48,
+    "statsBonus": { "atk": 5, "crit": 0.06, "speed": 6 },
+    "valorOuro": 12,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["ladino", "monge", "patrulheiro", "bardo", "bruxo", "feiticeiro", "mago"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Lâmina curta e precisa que aumenta a chance de acertos críticos."
+  },
+  {
+    "id": "arco_curto",
+    "nome": "Arco Curto",
+    "slot": "arma",
+    "weaponType": "arco",
+    "twoHanded": true,
+    "alcance": 280,
+    "statsBonus": { "atk": 7, "crit": 0.04 },
+    "valorOuro": 18,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["patrulheiro", "ladino", "guerreiro", "bardo"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Arco compacto de madeira flexível para disparos rápidos à distância."
+  },
+  {
+    "id": "arco_longo",
+    "nome": "Arco Longo",
+    "slot": "arma",
+    "weaponType": "arco",
+    "twoHanded": true,
+    "alcance": 325,
+    "statsBonus": { "atk": 13, "crit": 0.07, "DES": 1 },
+    "valorOuro": 55,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["patrulheiro", "guerreiro"],
+      "minStats": { "DES": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Arco de grande envergadura forjado para tiros de longo alcance."
+  },
+  {
+    "id": "cajado_arcano",
+    "nome": "Cajado Arcano",
+    "slot": "arma",
+    "weaponType": "cajado",
+    "twoHanded": true,
+    "alcance": 265,
+    "statsBonus": { "atk": 7, "mp": 15 },
+    "valorOuro": 20,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["mago", "feiticeiro", "bruxo", "druida", "clerigo", "bardo"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Canaliza rajadas de energia arcana e amplia a reserva de mana."
+  },
+  {
+    "id": "maca_ferro",
+    "nome": "Maça",
+    "slot": "arma",
+    "weaponType": "maca",
+    "twoHanded": false,
+    "alcance": 58,
+    "statsBonus": { "atk": 7, "def": 1 },
+    "valorOuro": 16,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["clerigo", "paladino", "guerreiro", "druida", "monge"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Arma contundente abençoada, excelente em combate aproximado."
+  },
+  {
+    "id": "besta_runica",
+    "nome": "Besta Rúnica",
+    "slot": "arma",
+    "weaponType": "besta",
+    "twoHanded": true,
+    "alcance": 270,
+    "statsBonus": { "atk": 8, "mp": 10 },
+    "valorOuro": 24,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["artifice", "patrulheiro", "guerreiro"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Besta entalhada com runas luminosas que impulsionam cada virote."
+  },
+  {
+    "id": "manoplas_vento",
+    "nome": "Manoplas do Vento",
+    "slot": "arma",
+    "weaponType": "manopla",
+    "twoHanded": false,
+    "alcance": 48,
+    "statsBonus": { "atk": 6, "speed": 10, "crit": 0.04 },
+    "valorOuro": 16,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["monge", "guerreiro", "barbaro"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Faixas e placas leves feitas para golpes marciais ultrarrápidos."
+  },
+  {
+    "id": "lamina_valenmar",
+    "nome": "Espada Longa de Valenmar",
+    "slot": "arma",
+    "weaponType": "espada",
+    "twoHanded": false,
+    "alcance": 62,
+    "statsBonus": { "atk": 12, "crit": 0.04, "FOR": 1 },
+    "valorOuro": 52,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["guerreiro", "paladino", "bardo", "patrulheiro"],
+      "minStats": { "FOR": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Aço temperado nas oficinas do porto, muito superior às lâminas comuns."
+  },
+  {
+    "id": "adaga_sombras",
+    "nome": "Adaga das Sombras",
+    "slot": "arma",
+    "weaponType": "adaga",
+    "twoHanded": false,
+    "alcance": 50,
+    "statsBonus": { "atk": 10, "crit": 0.1, "speed": 10 },
+    "valorOuro": 50,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["ladino", "monge", "patrulheiro"],
+      "minStats": { "DES": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Aço escurecido que silencia o corte e encontra brechas fatais."
+  },
+  {
+    "id": "machado_tempestade",
+    "nome": "Machado das Marés",
+    "slot": "arma",
+    "weaponType": "machado",
+    "twoHanded": true,
+    "alcance": 68,
+    "statsBonus": { "atk": 20, "hp": 24, "FOR": 2 },
+    "valorOuro": 115,
+    "requirements": {
+      "minLevel": 5,
+      "allowedClasses": ["barbaro", "guerreiro", "paladino"],
+      "minStats": { "FOR": 13 },
+      "minReputation": {}
+    },
+    "descricao": "Machado colossal de duas mãos recuperado de antigos navios de guerra."
+  },
+  {
+    "id": "cajado_raizes",
+    "nome": "Cajado das Raízes Antigas",
+    "slot": "arma",
+    "weaponType": "cajado",
+    "twoHanded": true,
+    "alcance": 295,
+    "statsBonus": { "atk": 17, "mp": 32, "INT": 1, "SAB": 1 },
+    "valorOuro": 110,
+    "requirements": {
+      "minLevel": 5,
+      "allowedClasses": ["mago", "feiticeiro", "bruxo", "druida", "clerigo"],
+      "minStats": { "INT": 13 },
+      "minReputation": {}
+    },
+    "descricao": "Entalhado em madeira ancestral de Yggdrasil, pulsa com vigor mágico."
+  },
+  {
+    "id": "besta_precisao",
+    "nome": "Besta Rúnica de Precisão",
+    "slot": "arma",
+    "weaponType": "besta",
+    "twoHanded": true,
+    "alcance": 300,
+    "statsBonus": { "atk": 17, "mp": 22, "crit": 0.06, "INT": 1 },
+    "valorOuro": 110,
+    "requirements": {
+      "minLevel": 5,
+      "allowedClasses": ["artifice", "patrulheiro"],
+      "minStats": { "INT": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Mecanismo de engrenagens precisas com bobinas rúnicas de alto alcance."
+  },
+  {
+    "id": "escudo_madeira",
+    "nome": "Escudo de Madeira",
+    "slot": "secundaria",
+    "weaponType": "escudo",
+    "twoHanded": false,
+    "statsBonus": { "def": 4, "hp": 15 },
+    "valorOuro": 18,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["guerreiro", "paladino", "clerigo", "druida", "barbaro"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Escudo reforçado com aros de ferro; não pode ser usado com armas de duas mãos."
+  },
+  {
+    "id": "orbe_celeste",
+    "nome": "Orbe Celeste",
+    "slot": "secundaria",
+    "weaponType": "orbe",
+    "twoHanded": false,
+    "statsBonus": { "atk": 5, "mp": 24, "crit": 0.04 },
+    "valorOuro": 48,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["mago", "feiticeiro", "bruxo", "clerigo", "bardo", "artifice", "druida"],
+      "minStats": { "INT": 11 },
+      "minReputation": {}
+    },
+    "descricao": "Esfera translúcida que amplifica conjurações quando portada na mão livre."
+  },
+  {
+    "id": "vestes_tecido",
+    "nome": "Vestes de Tecido",
+    "slot": "armadura",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 2, "mp": 15 },
+    "valorOuro": 14,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Manto leve bordado com fios rúnicos que facilita a canalização."
+  },
+  {
+    "id": "couro_batido",
+    "nome": "Couro Batido",
+    "slot": "armadura",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 4, "hp": 14, "speed": 6 },
+    "valorOuro": 24,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": ["ladino", "patrulheiro", "bardo", "monge", "druida", "artifice", "guerreiro", "barbaro", "bruxo"],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Proteção flexível que oferece boa mobilidade nas batalhas costeiras."
+  },
+  {
+    "id": "cota_malha",
+    "nome": "Cota de Malha",
+    "slot": "armadura",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 8, "hp": 26 },
+    "valorOuro": 62,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["guerreiro", "paladino", "clerigo", "patrulheiro", "artifice", "barbaro"],
+      "minStats": { "FOR": 11 },
+      "minReputation": {}
+    },
+    "descricao": "Anéis metálicos entrelaçados capazes de absorver cortes pesados."
+  },
+  {
+    "id": "armadura_placas",
+    "nome": "Armadura de Placas",
+    "slot": "armadura",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 14, "hp": 45, "CON": 1 },
+    "valorOuro": 140,
+    "requirements": {
+      "minLevel": 5,
+      "allowedClasses": ["guerreiro", "paladino"],
+      "minStats": { "FOR": 13, "CON": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Couraça completa de aço polido reservada aos campeões da linha de frente."
+  },
+  {
+    "id": "elmo_couro",
+    "nome": "Capuz de Couro",
+    "slot": "elmo",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 2, "hp": 8, "crit": 0.02 },
+    "valorOuro": 16,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Protege contra ventos salinos e golpes de raspão."
+  },
+  {
+    "id": "elmo_ferro",
+    "nome": "Elmo de Ferro",
+    "slot": "elmo",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 5, "hp": 20 },
+    "valorOuro": 42,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": ["guerreiro", "paladino", "clerigo", "barbaro"],
+      "minStats": { "CON": 11 },
+      "minReputation": {}
+    },
+    "descricao": "Elmo forjado com viseira reforçada para combates intensos."
+  },
+  {
+    "id": "botas_viajante",
+    "nome": "Botas do Viajante",
+    "slot": "botas",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 1, "speed": 12 },
+    "valorOuro": 18,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Solado firme para caminhar por pedras, areia e estradas longas."
+  },
+  {
+    "id": "botas_vendaval",
+    "nome": "Botas do Vendaval",
+    "slot": "botas",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "def": 3, "speed": 24, "crit": 0.04 },
+    "valorOuro": 74,
+    "requirements": {
+      "minLevel": 4,
+      "allowedClasses": [],
+      "minStats": { "DES": 12 },
+      "minReputation": {}
+    },
+    "descricao": "Encantadas com brisas do norte, aceleram cada passo em combate."
+  },
+  {
+    "id": "amuleto_safira",
+    "nome": "Amuleto de Safira",
+    "slot": "acessorio",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "mp": 20, "INT": 1, "SAB": 1 },
+    "valorOuro": 44,
+    "requirements": {
+      "minLevel": 2,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Gema azulada semelhante ao brilho misterioso do cais de Valenmar."
+  },
+  {
+    "id": "anel_mare",
+    "nome": "Anel da Maré",
+    "slot": "acessorio",
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": { "hp": 22, "atk": 3, "crit": 0.03 },
+    "valorOuro": 56,
+    "requirements": {
+      "minLevel": 3,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Anel prateado que emana o vigor constante das ondas costeiras."
+  },
+  {
+    "id": "pocao_vida_menor",
+    "nome": "Poção de Vida Menor",
+    "tipo": "consumivel",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "efeito": { "healHp": 40 },
+    "valorOuro": 10,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Frasco rubro que restaura imediatamente 40 pontos de HP."
+  },
+  {
+    "id": "pocao_mana_menor",
+    "nome": "Poção de Mana Menor",
+    "tipo": "consumivel",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "efeito": { "healMp": 30 },
+    "valorOuro": 12,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Elixir azulado que restaura imediatamente 30 pontos de MP."
+  }
+]

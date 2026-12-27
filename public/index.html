@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1724">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/style.css">
+  <title>Sob o Céu de Yggdrasil</title>
+</head>
+<body class="screen-auth">
+  <!-- 1. TELA DE LOGIN / CRIAR CONTA -->
+  <section id="auth-screen" class="overlay-screen">
+    <div class="card auth-card">
+      <div class="brand-header">
+        <h1>Sob o Céu de Yggdrasil</h1>
+        <p>RPG Multiplayer 2D em Tempo Real</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Entrar</button>
+        <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Criar Conta</button>
+      </div>
+
+      <form id="auth-form">
+        <div class="field">
+          <label for="auth-username">Usuário</label>
+          <input id="auth-username" maxlength="20" placeholder="Seu nome de usuário" autocomplete="username" required>
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Senha</label>
+          <input id="auth-password" type="password" maxlength="64" placeholder="Sua senha" autocomplete="current-password" required>
+        </div>
+
+        <button id="auth-submit" class="primary-btn" type="submit">Entrar em Yggdrasil</button>
+        <p id="auth-error" class="error-msg" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. TELA DE SELEÇÃO DE PERSONAGEM (ATÉ 3 SLOTS) + CRIADOR -->
+  <section id="select-screen" class="overlay-screen">
+    <div class="card select-card">
+      <div class="select-topbar">
+        <div>
+          <h1>Seus Aventureiros</h1>
+          <p>Conta: <strong id="select-account-name">—</strong> · Até 3 personagens por conta</p>
+        </div>
+        <button id="btn-select-logout" type="button" class="ghost-btn">Sair da Conta</button>
+      </div>
+
+      <div id="character-slots-grid" class="char-slots-grid"></div>
+      <p id="select-error" class="error-msg" role="alert"></p>
+    </div>
+  </section>
+
+  <!-- 2B. CRIADOR DE PERSONAGEM -->
+  <section id="creator-screen" class="overlay-screen">
+    <div class="card creator-card">
+      <div class="select-topbar">
+        <div>
+          <h1>Criar Novo Personagem</h1>
+          <p>Conta: <strong id="creator-account-name">—</strong> · Escolha sua linhagem e vocação</p>
+        </div>
+        <button id="btn-creator-back" type="button" class="ghost-btn">← Voltar</button>
+      </div>
+
+      <form id="creator-form" class="creator-grid">
+        <div>
+          <div class="field">
+            <label for="char-name">Nome do Personagem</label>
+            <input id="char-name" maxlength="18" placeholder="Ex.: Astrid, Bjorn, Lyra..." autocomplete="off" required>
+          </div>
+
+          <div class="field">
+            <label for="char-race">Espécie (20)</label>
+            <select id="char-race"></select>
+          </div>
+
+          <div class="field">
+            <label for="char-class">Classe (13 — classe única)</label>
+            <select id="char-class"></select>
+          </div>
+
+          <div class="field">
+            <label for="char-bg">Antecedente (8)</label>
+            <select id="char-bg"></select>
+          </div>
+
+          <button id="creator-submit" class="primary-btn" type="submit">Criar Personagem</button>
+          <p id="creator-error" class="error-msg" role="alert"></p>
+        </div>
+
+        <div class="summary-panel">
+          <h2 class="section-label">Atributos Finais (Base 10 + Antecedente)</h2>
+          <div id="preview-attrs" class="attr-grid"></div>
+          <div id="preview-stats" class="stats-grid"></div>
+          <div id="preview-race" class="info-box race-box"></div>
+          <div id="preview-class" class="info-box class-box"></div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. TELA DO JOGO -->
+  <main id="game-screen">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD -->
+    <header id="hud">
+      <div class="hud-row">
+        <strong id="hud-name">Aventureiro</strong>
+        <span id="hud-level" class="pill-level">Nív. 1</span>
+      </div>
+      <div id="hud-identity" class="hud-sub">Espécie · Classe</div>
+
+      <div class="bar-wrap">
+        <div class="bar-labels"><span>HP</span><span id="hud-hp-text">100 / 100</span></div>
+        <div class="bar-track"><div id="hud-hp-fill" class="bar-fill hp"></div></div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-labels"><span>MP</span><span id="hud-mp-text">50 / 50</span></div>
+        <div class="bar-track"><div id="hud-mp-fill" class="bar-fill mp"></div></div>
+      </div>
+
+      <div class="bar-wrap">
+        <div class="bar-labels"><span>XP</span><span id="hud-xp-text">0 / 100</span></div>
+        <div class="bar-track"><div id="hud-xp-fill" class="bar-fill xp"></div></div>
+      </div>
+
+      <div class="hud-meta">
+        <span>Ouro: <strong id="hud-gold">20</strong></span>
+        <span id="hud-zone" class="zone-badge safe">Zona Segura</span>
+      </div>
+
+      <div class="hud-meta">
+        <span id="hud-map">Porto Valenmar</span>
+        <span id="hud-sky">Céu Claro dos Deuses</span>
+      </div>
+
+      <div class="hud-menu-btns">
+        <button id="btn-open-inv" type="button" class="hud-btn">Mochila <small>[I]</small></button>
+        <button id="btn-open-skills" type="button" class="hud-btn">Skills <small>[K]</small></button>
+        <button id="btn-open-sheet" type="button" class="hud-btn">Ficha <small>[C]</small><span id="stat-points-dot" class="badge-dot">0</span></button>
+      </div>
+
+      <div class="hud-session-btns">
+        <button id="btn-switch-char" type="button" class="hud-mini-btn">Trocar Personagem</button>
+        <button id="btn-game-logout" type="button" class="hud-mini-btn danger">Sair</button>
+      </div>
+    </header>
+
+    <div id="map-toast"></div>
+    <div id="error-toast" role="alert"></div>
+
+    <!-- CHAT -->
+    <aside id="chat-box">
+      <button id="chat-toggle" type="button">Chat</button>
+      <div id="chat-body">
+        <ul id="chat-log"></ul>
+        <form id="chat-form">
+          <input id="chat-input" maxlength="180" placeholder="Chat global ou /ceu 1, 2, 3" autocomplete="off">
+          <button type="submit">Enviar</button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- D-PAD (ANDROID / TOUCH) -->
+    <div id="dpad" aria-label="Direcional">
+      <button type="button" data-dir="up" aria-label="Cima">▲</button>
+      <button type="button" data-dir="left" aria-label="Esquerda">◀</button>
+      <button type="button" data-dir="down" aria-label="Baixo">▼</button>
+      <button type="button" data-dir="right" aria-label="Direita">▶</button>
+    </div>
+
+    <!-- HOTBAR (1-4) + ATACAR (Espaço) -->
+    <div id="combat-bar">
+      <div id="hotbar">
+        <button type="button" class="hotbar-slot" data-slot="0">
+          <span class="slot-key">1</span>
+          <span class="slot-name">Vazio</span>
+          <span class="slot-mp"></span>
+          <div class="slot-cd"></div>
+        </button>
+        <button type="button" class="hotbar-slot" data-slot="1">
+          <span class="slot-key">2</span>
+          <span class="slot-name">Vazio</span>
+          <span class="slot-mp"></span>
+          <div class="slot-cd"></div>
+        </button>
+        <button type="button" class="hotbar-slot" data-slot="2">
+          <span class="slot-key">3</span>
+          <span class="slot-name">Vazio</span>
+          <span class="slot-mp"></span>
+          <div class="slot-cd"></div>
+        </button>
+        <button type="button" class="hotbar-slot" data-slot="3">
+          <span class="slot-key">4</span>
+          <span class="slot-name">Vazio</span>
+          <span class="slot-mp"></span>
+          <div class="slot-cd"></div>
+        </button>
+      </div>
+      <button id="btn-attack" type="button">
+        <span>ATACAR</span>
+        <small>[Espaço]</small>
+      </button>
+    </div>
+
+    <!-- MODAL PAINEL: INVENTÁRIO / GRIMÓRIO / FICHA -->
+    <div id="panel-backdrop" class="panel-backdrop hidden">
+      <section id="panel-inventory" class="game-panel hidden" aria-label="Inventário e Equipamentos">
+        <div class="panel-header">
+          <h2>Mochila &amp; Equipamentos</h2>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <h3 class="panel-subtitle">Equipados (6 Slots) — clique para desequipar</h3>
+          <div id="equip-slots-grid" class="equip-grid"></div>
+          <h3 class="panel-subtitle">Mochila — clique para equipar ou usar</h3>
+          <div id="bag-items-grid" class="bag-grid"></div>
+        </div>
+      </section>
+
+      <section id="panel-skills" class="game-panel hidden" aria-label="Grimório de Habilidades">
+        <div class="panel-header">
+          <h2>Grimório da Classe</h2>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <p class="panel-note">Equipe habilidades liberadas nos 4 slots da Hotbar (teclas 1 a 4).</p>
+          <div id="skills-list" class="skills-list"></div>
+        </div>
+      </section>
+
+      <section id="panel-sheet" class="game-panel hidden" aria-label="Ficha de Atributos">
+        <div class="panel-header">
+          <h2>Ficha &amp; Atributos</h2>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <div id="sheet-points-banner" class="points-banner"></div>
+          <div id="sheet-attrs-grid" class="sheet-attrs"></div>
+          <h3 class="panel-subtitle">Resumo de Combate</h3>
+          <div id="sheet-combat-stats" class="stats-grid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

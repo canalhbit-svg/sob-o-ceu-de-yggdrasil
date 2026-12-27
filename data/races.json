@@ -1,0 +1,224 @@
+[
+  {
+    "id": "humano",
+    "nome": "Humano",
+    "origem": "Terras Médias de Midgard",
+    "tracoNome": "Versatilidade Imparável",
+    "tracoDescricao": "Aprende rápido em qualquer desafio: +15% de XP ganho e +8 de HP máximo.",
+    "modificadores": {
+      "bonusXp": 0.15,
+      "bonusHp": 8
+    }
+  },
+  {
+    "id": "anao",
+    "nome": "Anão",
+    "origem": "Forjas de Nidavellir",
+    "tracoNome": "Resiliência da Montanha",
+    "tracoDescricao": "Constituição forjada na pedra: +26 de HP máximo e -8% de dano recebido.",
+    "modificadores": {
+      "bonusHp": 26,
+      "reducaoDano": 0.08
+    }
+  },
+  {
+    "id": "elfo",
+    "nome": "Elfo",
+    "origem": "Bosques de Alfheim",
+    "tracoNome": "Passos de Luz",
+    "tracoDescricao": "Graça ancestral e foco ágil: +18 de velocidade e -8% no tempo de recarga.",
+    "modificadores": {
+      "bonusSpeed": 18,
+      "reducaoCooldown": 0.08
+    }
+  },
+  {
+    "id": "draconico",
+    "nome": "Dracônico",
+    "origem": "Picos Escamosos de Muspel",
+    "tracoNome": "Sangue Elemental Ancestral",
+    "tracoDescricao": "Linhagem de escamas primordiais carregada de energia: +12% de dano e +10 de HP máximo.",
+    "modificadores": {
+      "bonusDano": 0.12,
+      "bonusHp": 10
+    }
+  },
+  {
+    "id": "golias",
+    "nome": "Golias",
+    "origem": "Cumes Gelados de Jotunheim",
+    "tracoNome": "Vigor dos Gigantes",
+    "tracoDescricao": "Porte colossal acostumado ao frio extremo: +30 de HP máximo e +6% de dano.",
+    "modificadores": {
+      "bonusHp": 30,
+      "bonusDano": 0.06
+    }
+  },
+  {
+    "id": "halfling",
+    "nome": "Halfling",
+    "origem": "Vales Férteis de Valenmar",
+    "tracoNome": "Sorte dos Pequenos",
+    "tracoDescricao": "Reflexos precisos e fortuna em combate: +10% de chance de crítico e +10 de velocidade.",
+    "modificadores": {
+      "bonusCrit": 0.1,
+      "bonusSpeed": 10
+    }
+  },
+  {
+    "id": "gnomo",
+    "nome": "Gnomo",
+    "origem": "Galerias Rúnicas de Svartalfheim",
+    "tracoNome": "Engenho Arcano",
+    "tracoDescricao": "Mente inventiva e veloz: -15% no tempo de recarga e +6% de XP ganho.",
+    "modificadores": {
+      "reducaoCooldown": 0.15,
+      "bonusXp": 0.06
+    }
+  },
+  {
+    "id": "orc",
+    "nome": "Orc",
+    "origem": "Estepes de Ferro",
+    "tracoNome": "Ímpeto Implacável",
+    "tracoDescricao": "Fúria natural em cada golpe: +12% de dano e +16 de HP máximo.",
+    "modificadores": {
+      "bonusDano": 0.12,
+      "bonusHp": 16
+    }
+  },
+  {
+    "id": "tiefling",
+    "nome": "Tiefling",
+    "origem": "Fronteiras Crepusculares",
+    "tracoNome": "Chama Crepuscular",
+    "tracoDescricao": "Herança sombria que acelera feitiços e golpes: +9% de dano e -8% no tempo de recarga.",
+    "modificadores": {
+      "bonusDano": 0.09,
+      "reducaoCooldown": 0.08
+    }
+  },
+  {
+    "id": "aasimar",
+    "nome": "Aasimar",
+    "origem": "Reflexos de Asgard",
+    "tracoNome": "Aura Celestial",
+    "tracoDescricao": "Centelha radiante protetora: +18 de HP máximo e -10% no tempo de recarga.",
+    "modificadores": {
+      "bonusHp": 18,
+      "reducaoCooldown": 0.1
+    }
+  },
+  {
+    "id": "tabaxi",
+    "nome": "Tabaxi",
+    "origem": "Selvas das Brumas",
+    "tracoNome": "Agilidade Felina",
+    "tracoDescricao": "Arrancada surpreendente e garras afiadas: +28 de velocidade e +5% de chance de crítico.",
+    "modificadores": {
+      "bonusSpeed": 28,
+      "bonusCrit": 0.05
+    }
+  },
+  {
+    "id": "genasi",
+    "nome": "Genasi",
+    "origem": "Confluências Elementais",
+    "tracoNome": "Pulso dos Elementos",
+    "tracoDescricao": "Fluxo constante de energia natural: -12% no tempo de recarga e +8% de dano.",
+    "modificadores": {
+      "reducaoCooldown": 0.12,
+      "bonusDano": 0.08
+    }
+  },
+  {
+    "id": "tritao",
+    "nome": "Tritão",
+    "origem": "Profundezas do Mar de Valenmar",
+    "tracoNome": "Guardião das Marés",
+    "tracoDescricao": "Adaptado às correntezas do oceano: +18 de HP máximo e +14 de velocidade.",
+    "modificadores": {
+      "bonusHp": 18,
+      "bonusSpeed": 14
+    }
+  },
+  {
+    "id": "firbolg",
+    "nome": "Firbolg",
+    "origem": "Raízes Antigas de Yggdrasil",
+    "tracoNome": "Abraço da Floresta",
+    "tracoDescricao": "Sabedoria silvestre e corpo robusto: +20 de HP máximo, +10% de XP e -6% de dano recebido.",
+    "modificadores": {
+      "bonusHp": 20,
+      "bonusXp": 0.1,
+      "reducaoDano": 0.06
+    }
+  },
+  {
+    "id": "tortle",
+    "nome": "Tortle",
+    "origem": "Arquipélagos de Casco",
+    "tracoNome": "Carapaça Natural",
+    "tracoDescricao": "Couraça resistente a golpes diretos: -16% de dano recebido e +16 de HP máximo.",
+    "modificadores": {
+      "reducaoDano": 0.16,
+      "bonusHp": 16
+    }
+  },
+  {
+    "id": "kenku",
+    "nome": "Kenku",
+    "origem": "Pináculos dos Ventos",
+    "tracoNome": "Mimetismo Preciso",
+    "tracoDescricao": "Observação aguçada dos pontos fracos: +9% de chance de crítico e +12% de XP ganho.",
+    "modificadores": {
+      "bonusCrit": 0.09,
+      "bonusXp": 0.12
+    }
+  },
+  {
+    "id": "aarakocra",
+    "nome": "Aarakocra",
+    "origem": "Penhascos das Nuvens",
+    "tracoNome": "Voo Rasante",
+    "tracoDescricao": "Movimento impulsionado pelas rajadas de vento: +26 de velocidade e +6% de chance de crítico.",
+    "modificadores": {
+      "bonusSpeed": 26,
+      "bonusCrit": 0.06
+    }
+  },
+  {
+    "id": "minotauro",
+    "nome": "Minotauro",
+    "origem": "Labirintos de Pedra",
+    "tracoNome": "Investida Brutal",
+    "tracoDescricao": "Força avassaladora em combates diretos: +10% de dano e +22 de HP máximo.",
+    "modificadores": {
+      "bonusDano": 0.1,
+      "bonusHp": 22
+    }
+  },
+  {
+    "id": "metamorfo",
+    "nome": "Metamorfo",
+    "origem": "Névoas Mutáveis",
+    "tracoNome": "Forma Adaptável",
+    "tracoDescricao": "Ajusta postura e ritmo a cada instante: +10% de XP, -10% de recarga e +10 de velocidade.",
+    "modificadores": {
+      "bonusXp": 0.1,
+      "reducaoCooldown": 0.1,
+      "bonusSpeed": 10
+    }
+  },
+  {
+    "id": "forjado_belico",
+    "nome": "Forjado Bélico",
+    "origem": "Cidadelas Rúnicas Antigas",
+    "tracoNome": "Chassi Blindado",
+    "tracoDescricao": "Estrutura metálica feita para resistir à guerra: -14% de dano recebido e +24 de HP máximo.",
+    "modificadores": {
+      "reducaoDano": 0.14,
+      "bonusHp": 24
+    }
+  }
+]
