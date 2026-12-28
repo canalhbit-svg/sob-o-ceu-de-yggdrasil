@@ -10,27 +10,59 @@ const ROOT_DIR = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const MAPS_DATA_DIR = path.join(DATA_DIR, 'maps');
 const PUBLIC_MAPS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'maps');
+const PUBLIC_NPCS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'sprites', 'npcs');
+const PUBLIC_ENEMIES_DIR = path.join(ROOT_DIR, 'public', 'assets', 'sprites', 'enemies');
+const STATE_FILE = path.join(DATA_DIR, 'world_gen_state.json');
 
 const FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const LLAMA_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 const MAX_PERSPECTIVE_ATTEMPTS = 3;
-const REQUEST_DELAY_MS = 1800;
+const REQUEST_DELAY_MS = 1600;
+
 const FORBIDDEN_LORE_RE = /\b(drag[aã]o|drag[oõ]es|dragons?)\b/gi;
+
+const MAP_STYLE =
+  'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
 
 const PERSPECTIVE_JUDGE_PROMPT =
   "Is this image strictly a top-down bird's-eye RPG map looking down at the ground/floor, with NO first-person eye-level wall perspective and NO horizon/sky? Reply ONLY with YES or NO.";
 
-const INTERIOR_TEMPLATE_DEFS = [
-  { key: 'taberna', suffix: 'taberna', titlePrefix: 'Taberna de', sourceJson: 'taberna_ancora_dourada.json', door: { x: 250, y: 260, w: 66, h: 42 } },
-  { key: 'forja', suffix: 'forja', titlePrefix: 'Forja de', sourceJson: 'forja_valenmar.json', door: { x: 460, y: 260, w: 66, h: 42 } },
-  { key: 'emporio', suffix: 'emporio', titlePrefix: 'Empório de', sourceJson: 'emporio_lyra.json', door: { x: 1040, y: 260, w: 66, h: 42 } },
-  { key: 'guilda', suffix: 'guilda', titlePrefix: 'Guilda de', sourceJson: 'guilda_valenmar.json', door: { x: 1240, y: 260, w: 66, h: 42 }, cityOnly: true },
-  { key: 'capitania', suffix: 'capitania', titlePrefix: 'Salão de', sourceJson: 'capitania_valenmar.json', door: { x: 760, y: 215, w: 72, h: 42 }, cityOnly: true }
+const WATER_BIOMES = new Set([
+  'porto_costeiro',
+  'praia_rochosa',
+  'vila_pescadores',
+  'mangue_nevoeiro',
+  'penhasco_maritimo',
+  'ruinas_costeiras',
+  'mar_arquipelago',
+  'cidade_ilha',
+  'vila_sobre_agua',
+  'atol_tropical',
+  'porto_corsario',
+  'cemiterio_navios',
+  'ilha_farol',
+  'fortaleza_marinha',
+  'cidade_oasis',
+  'clareira_magica',
+  'pantano_antigo'
+]);
+
+const CITY_INTERIOR_DEFS = [
+  { key: 'taberna', prefix: 'taberna', title: 'Taberna de', sourceJson: 'taberna_ancora_dourada.json', door: { x: 250, y: 270, w: 66, h: 42 }, role: 'tavern' },
+  { key: 'forja', prefix: 'forja', title: 'Forja de', sourceJson: 'forja_valenmar.json', door: { x: 480, y: 270, w: 66, h: 42 }, role: 'blacksmith', cityOnly: true },
+  { key: 'emporio', prefix: 'emporio', title: 'Empório de', sourceJson: 'emporio_lyra.json', door: { x: 1050, y: 270, w: 66, h: 42 }, role: 'merchant' },
+  { key: 'guilda', prefix: 'guilda', title: 'Guilda de', sourceJson: 'guilda_valenmar.json', door: { x: 1270, y: 270, w: 66, h: 42 }, role: 'guild', cityOnly: true }
 ];
 
-const MAP_STYLE =
-  'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
+const REALM_REPUTATION_KEY = {
+  costa_valenmar: 'valenmar',
+  terras_altas_khar_yggdras: 'khar_yggdras',
+  bosques_aethel_sylva: 'aethel_sylva',
+  planaltos_sol_drakkar: 'sol_drakkar',
+  arquipelago_das_mares: 'valenmar',
+  picos_vael_korr: 'vael_korr'
+};
 
 let sharpLib = null;
 try {
@@ -39,39 +71,50 @@ try {
   sharpLib = null;
 }
 
+// ================= FILTRO ABSOLUTO DE LORE =================
+function sanitizeLore(input, mode = 'pt') {
+  const replacement = mode === 'en' ? 'ancient winged serpent' : 'serpente ancestral';
+  if (typeof input === 'string') {
+    return input.replace(FORBIDDEN_LORE_RE, replacement);
+  }
+  if (Array.isArray(input)) {
+    return input.map((item) => sanitizeLore(item, mode));
+  }
+  if (input && typeof input === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(input)) {
+      out[k] = sanitizeLore(v, mode);
+    }
+    return out;
+  }
+  return input;
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function loadJson(filePath) {
+function loadJson(filePath, fallback = null) {
+  if (!fs.existsSync(filePath)) return fallback;
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
 function saveJson(filePath, data) {
-  fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const safeData = sanitizeLore(data, 'pt');
+  const tmpPath = `${filePath}.tmp`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(safeData, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmpPath, filePath);
 }
 
 function loadLockedMapsConfig() {
-  const lockedPath = path.join(DATA_DIR, 'locked_maps.json');
-  if (!fs.existsSync(lockedPath)) {
-    return { lockedMaps: [], approvedInteriorTemplates: {}, realmAmbientTints: {} };
-  }
-  return loadJson(lockedPath);
-}
-
-function sanitizeLoreText(val) {
-  if (typeof val === 'string') {
-    return val.replace(FORBIDDEN_LORE_RE, 'serpente ancestral');
-  }
-  if (Array.isArray(val)) return val.map(sanitizeLoreText);
-  if (val && typeof val === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(val)) {
-      out[k] = sanitizeLoreText(v);
+  return (
+    loadJson(path.join(DATA_DIR, 'locked_maps.json')) || {
+      lockedMaps: [],
+      approvedInteriorTemplates: {},
+      realmAmbientTints: {}
     }
-    return out;
-  }
-  return val;
+  );
 }
 
 function slugId(raw, fallback) {
@@ -84,6 +127,65 @@ function slugId(raw, fallback) {
   return s || fallback;
 }
 
+function isQuotaError(err) {
+  const msg = String((err && err.message) || err || '');
+  return (
+    (err && (err.status === 429 || err.code === 'QUOTA_EXCEEDED')) ||
+    /\b429\b|quota|rate.?limit|daily.?limit|neurons/i.test(msg)
+  );
+}
+
+function mapArtExistsOnDisk(mapId) {
+  for (const ext of ['.jpg', '.jpeg', '.png', '.webp']) {
+    if (fs.existsSync(path.join(PUBLIC_MAPS_DIR, `${mapId}${ext}`))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function loadGenState(atlas, lockedMapIds) {
+  const raw = loadJson(STATE_FILE, { updatedAt: null, locations: {} });
+  const state = {
+    updatedAt: raw.updatedAt || null,
+    locations: raw.locations && typeof raw.locations === 'object' ? { ...raw.locations } : {}
+  };
+
+  const allNpcs = loadJson(path.join(DATA_DIR, 'npcs.json'), []);
+  const allEnemies = loadJson(path.join(DATA_DIR, 'enemies.json'), []);
+
+  for (const loc of atlas.locais || []) {
+    const prev = state.locations[loc.id] || { dataDone: false, mapArtDone: false, spritesDone: false };
+    const mapJsonExists = fs.existsSync(path.join(MAPS_DATA_DIR, `${loc.id}.json`));
+    const artExists = mapArtExistsOnDisk(loc.id);
+
+    // Check if NPCs/enemies belonging to this location already have sprites on disk
+    const mapNpcs = allNpcs.filter((n) => n.mapId === loc.id && !n.isPropOnly);
+    const mapJson = mapJsonExists ? loadJson(path.join(MAPS_DATA_DIR, `${loc.id}.json`), null) : null;
+    const mapEnemyIds = mapJson && Array.isArray(mapJson.spawns) ? [...new Set(mapJson.spawns.map((s) => s.enemyId))] : [];
+    const hasEntities = mapNpcs.length > 0 || mapEnemyIds.length > 0;
+    const allNpcSpritesOk = mapNpcs.every((n) => fs.existsSync(path.join(PUBLIC_NPCS_DIR, `${n.id}.png`)));
+    const allEnemySpritesOk = mapEnemyIds.every(
+      (eid) => !allEnemies.some((e) => e.id === eid) || fs.existsSync(path.join(PUBLIC_ENEMIES_DIR, `${eid}.png`))
+    );
+
+    state.locations[loc.id] = {
+      dataDone: Boolean(prev.dataDone || mapJsonExists || lockedMapIds.has(loc.id)),
+      mapArtDone: Boolean(prev.mapArtDone || artExists || lockedMapIds.has(loc.id)),
+      spritesDone: Boolean(prev.spritesDone || (hasEntities && allNpcSpritesOk && allEnemySpritesOk) || lockedMapIds.has(loc.id)),
+      lastError: prev.lastError || null
+    };
+  }
+
+  return state;
+}
+
+function saveGenState(state) {
+  state.updatedAt = new Date().toISOString();
+  saveJson(STATE_FILE, state);
+}
+
+// ================= JUIZ DE PERSPECTIVA + FLUX =================
 async function judgeTopDownPerspective(imageBuffer, accountId, apiToken) {
   let checkBuf = imageBuffer;
   if (sharpLib) {
@@ -134,7 +236,6 @@ async function judgeTopDownPerspective(imageBuffer, accountId, apiToken) {
     });
   } catch (err) {
     if (err.status === 400) {
-      // Fallback to Cloudflare legacy byte-array vision input schema
       json = await tryCall({
         prompt: PERSPECTIVE_JUDGE_PROMPT,
         image: Array.from(checkBuf),
@@ -151,24 +252,22 @@ async function judgeTopDownPerspective(imageBuffer, accountId, apiToken) {
     ''
   ).trim();
   const normalized = rawAnswer.replace(/^[^A-Za-z]+/, '').toUpperCase();
-  return {
-    approved: normalized.startsWith('YES'),
-    rawAnswer
-  };
+  return { approved: normalized.startsWith('YES'), rawAnswer };
 }
 
 async function generateMapImage(loc, accountId, apiToken) {
   const biomeEn = String(loc.bioma || loc.tipo || 'coastal_road').replace(/_/g, ' ');
   const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${FLUX_MODEL}`;
   let finalRawBuf = null;
-  let visionUnavailable = false;
 
   for (let attempt = 1; attempt <= MAX_PERSPECTIVE_ATTEMPTS; attempt += 1) {
-    const extraEnforcement = attempt > 1
-      ? ', strictly 90-degree vertical aerial camera straight down at the floor, zero horizon, zero sky, tabletop battlemap view'
-      : '';
-    const prompt = sanitizeLoreText(
-      `fantasy RPG ${loc.tipo} region "${loc.nome}" in ${loc.reino}, ${biomeEn} landscape, scenic landmarks and clear open paths crossing west and east, ${MAP_STYLE}${extraEnforcement}`
+    const extraEnforcement =
+      attempt > 1
+        ? ', strictly 90-degree vertical aerial camera looking straight down at ground floor, zero horizon, zero sky, tabletop battlemap view'
+        : '';
+    const prompt = sanitizeLore(
+      `fantasy RPG ${loc.tipo} region "${loc.nome}" in ${loc.reino}, ${biomeEn} landscape, scenic landmarks and clear open paths crossing north south west and east, ${MAP_STYLE}${extraEnforcement}`,
+      'en'
     );
 
     const res = await fetch(url, {
@@ -182,7 +281,9 @@ async function generateMapImage(loc, accountId, apiToken) {
 
     if (!res.ok) {
       const body = await res.text().catch(() => '');
-      throw new Error(`Flux (${res.status}): ${body.slice(0, 220)}`);
+      const err = new Error(`Flux (${res.status}): ${body.slice(0, 220)}`);
+      err.status = res.status;
+      throw err;
     }
 
     const contentType = (res.headers.get('content-type') || '').toLowerCase();
@@ -195,7 +296,6 @@ async function generateMapImage(loc, accountId, apiToken) {
       rawBuf = Buffer.from(await res.arrayBuffer());
     }
 
-    // Automatic top-down perspective validation with Llama 3.2 11B Vision
     try {
       const verdict = await judgeTopDownPerspective(rawBuf, accountId, apiToken);
       if (verdict.approved) {
@@ -204,12 +304,12 @@ async function generateMapImage(loc, accountId, apiToken) {
         break;
       }
       console.warn(
-        `  ! [Juiz de Perspectiva] Tentativa ${attempt}/${MAX_PERSPECTIVE_ATTEMPTS} REJEITADA ("${verdict.rawAnswer || 'vazio'}") — descartando imagem.`
+        `  ! [Juiz de Perspectiva] Tentativa ${attempt}/${MAX_PERSPECTIVE_ATTEMPTS} REJEITADA ("${verdict.rawAnswer || 'vazio'}") — descartando.`
       );
     } catch (visionErr) {
-      visionUnavailable = true;
+      if (isQuotaError(visionErr)) throw visionErr;
       console.warn(
-        `  ! [AVISO Juiz de Perspectiva] API de visão (${VISION_MODEL}) não respondeu (${visionErr.message}). Salvando imagem gerada para revisão manual.`
+        `  ! [AVISO Juiz de Perspectiva] API de visão (${VISION_MODEL}) indisponível (${visionErr.message}). Salvando imagem gerada para revisão.`
       );
       finalRawBuf = rawBuf;
       break;
@@ -222,7 +322,7 @@ async function generateMapImage(loc, accountId, apiToken) {
 
   if (!finalRawBuf) {
     console.warn(
-      `  ! [AVISO Juiz de Perspectiva] Todas as ${MAX_PERSPECTIVE_ATTEMPTS} tentativas para "${loc.id}" foram rejeitadas como fora da perspectiva top-down. Nenhuma imagem foi salva.`
+      `  ! [AVISO Juiz de Perspectiva] Todas as ${MAX_PERSPECTIVE_ATTEMPTS} tentativas para "${loc.id}" foram rejeitadas. Nenhuma imagem foi salva.`
     );
     return null;
   }
@@ -239,38 +339,325 @@ async function generateMapImage(loc, accountId, apiToken) {
   } else {
     fs.writeFileSync(outFile, finalRawBuf);
   }
-  return { outFile, visionUnavailable };
+  return outFile;
 }
 
-function attachTemplateInteriorsForSettlement(cityMapJson, loc, lockedConfig, lockedMapIds, unlockLocked) {
+// ================= GERAÇÃO DE CONTEÚDO (LLAMA + FALLBACK DETERMINÍSTICO) =================
+async function generateRegionContentWithLlama(loc, safeZone, isBossZone, accountId, apiToken) {
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${LLAMA_MODEL}`;
+  const systemPrompt =
+    'Você é o roteirista e game designer do RPG "Sob o Céu de Yggdrasil". ' +
+    'Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown, sem crases, sem comentários). ' +
+    'REGRA ABSOLUTA DE LORE: jamais use termos proibidos referentes a répteis alados lendários em português ou inglês.';
+
+  const lv = Math.max(1, Number(loc.nivelRecomendado) || 1);
+  const userPrompt = JSON.stringify({
+    tarefa: 'Gerar conteúdo em português coerente com o reino e nível recomendado',
+    local: {
+      id: loc.id,
+      nome: loc.nome,
+      reino: loc.reino,
+      bioma: loc.bioma,
+      tipo: loc.tipo,
+      nivelRecomendado: lv,
+      safeZone,
+      possuiChefe: isBossZone
+    },
+    formatoEsperado: {
+      subtitulo: 'Frase curta atmosférica',
+      npcs: [
+        {
+          papel: safeZone ? 'taverneiro | ferreiro | mercador | guilda | guarda' : 'batedor',
+          nome: 'Nome memorável',
+          titulo: 'Título curto',
+          dialogosPorCeu: {
+            '1': 'Fala sob Céu Claro dos Deuses',
+            '2': 'Fala sob Primeiros Sinais Sombrios',
+            '3': 'Fala sob Tempestade no Cume'
+          },
+          rumor: 'Rumor interessante sobre este reino ou vizinhos'
+        }
+      ],
+      itensLoja: safeZone
+        ? [
+            { nome: 'Arma regional', slot: 'arma', weaponType: 'espada' },
+            { nome: 'Armadura regional', slot: 'armadura' },
+            { nome: 'Suprimento regional', tipo: 'consumivel' }
+          ]
+        : [],
+      missoes: safeZone
+        ? [
+            {
+              nome: 'Título da missão local',
+              descricao: 'Descrição clara do objetivo',
+              dialogoOferta: 'Fala ao oferecer',
+              dialogoProgresso: 'Fala em andamento',
+              dialogoEntrega: 'Fala ao concluir'
+            }
+          ]
+        : [],
+      inimigos: safeZone
+        ? []
+        : [
+            { nome: 'Inimigo comum 1 do bioma', isBoss: false },
+            { nome: 'Inimigo comum 2 do bioma', isBoss: false }
+          ]
+    },
+    regras: [
+      safeZone
+        ? (loc.tipo === 'cidade' ? 'Gere 5 NPCs (taverneiro, ferreiro, mercador, guilda, guarda) e 2 missões.' : 'Gere 3 NPCs (taverneiro, mercador, guarda) e 1 missão.')
+        : (isBossZone ? 'Gere 1 NPC batedor, 2 inimigos comuns e 1 Chefe (isBoss: true).' : 'Gere 1 NPC batedor e 2 ou 3 inimigos comuns do bioma.')
+    ]
+  });
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      max_tokens: 1500
+    })
+  });
+
+  if (!res.ok) {
+    const body = await res.text().catch(() => '');
+    const err = new Error(`Llama (${res.status}): ${body.slice(0, 200)}`);
+    err.status = res.status;
+    throw err;
+  }
+
+  const json = await res.json();
+  const rawText = String((json.result && (json.result.response || json.result.text)) || '').trim();
+  const start = rawText.indexOf('{');
+  const end = rawText.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) {
+    throw new Error('JSON ausente na resposta do Llama.');
+  }
+  const parsed = JSON.parse(rawText.slice(start, end + 1));
+  return sanitizeLore(parsed, 'pt');
+}
+
+function buildDeterministicContent(loc, safeZone, isBossZone) {
+  const lv = Math.max(1, Number(loc.nivelRecomendado) || 1);
+  const realm = loc.reino;
+  const biomeWords = {
+    costa_valenmar: { mob1: 'Corsário da Maré', mob2: 'Caranguejo Blindado', mob3: 'Vigia das Falésias', boss: 'Lorde da Maré Sombria', weapon: 'Sabre de Valenmar', armor: 'Casaco de Marinheiro Reforçado', potion: 'Elixir de Brisa Salgada' },
+    terras_altas_khar_yggdras: { mob1: 'Golem de Granito', mob2: 'Saqueador da Serra', mob3: 'Escavador de Ferro', boss: 'Colosso das Forjas Profundas', weapon: 'Martelo de Khar-Yggdras', armor: 'Peitoral de Granito Forjado', potion: 'Tônico de Brasa Anã' },
+    bosques_aethel_sylva: { mob1: 'Espreitador das Copas', mob2: 'Enxame de Vinhas', mob3: 'Lobo Lunar', boss: 'Guardião Ancestral da Seiva', weapon: 'Arco de Madeira-Lua', armor: 'Túnica de Folha-Prata', potion: 'Néctar de Aethel-Sylva' },
+    planaltos_sol_drakkar: { mob1: 'Escorpião de Basalto', mob2: 'Salteador das Estepes', mob3: 'Sentinela de Arenito', boss: 'Campeão Solar Soterrado', weapon: 'Lâmina Solar de Sol-Drakkar', armor: 'Malha Dourada dos Planaltos', potion: 'Infusão do Oásis Dourado' },
+    arquipelago_das_mares: { mob1: 'Bucaneiro das Velas Negras', mob2: 'Sereio das Correntes', mob3: 'Sentinela de Coral', boss: 'Almirante do Recife Tempestuoso', weapon: 'Alabarda das Marés', armor: 'Couraça de Coral Polido', potion: 'Destilado da Pérola Azul' },
+    picos_vael_korr: { mob1: 'Espectro da Nevasca', mob2: 'Fera do Glaciar', mob3: 'Sentinela das Nuvens', boss: 'Arconte dos Picos de Vael-Korr', weapon: 'Lança Gélida de Vael-Korr', armor: 'Manto Placas da Aurora', potion: 'Frasco de Fogo-Branco' }
+  };
+  const theme = biomeWords[loc.reinoId] || biomeWords.costa_valenmar;
+
+  const mkDialog = (who) => ({
+    '1': `${who} em ${loc.nome}: sob o Céu Claro dos Deuses as rotas de ${realm} estão movimentadas e prósperas.`,
+    '2': `${who} em ${loc.nome}: os Primeiros Sinais Sombrios deixaram as trilhas de ${realm} mais perigosas. Prepare seus equipamentos.`,
+    '3': `${who} em ${loc.nome}: a Tempestade no Cume ruge sobre ${realm}! Apenas aventureiros de coragem seguem adiante.`
+  });
+
+  const npcs = safeZone
+    ? [
+        { papel: 'taverneiro', nome: `Taverneiro de ${loc.nome}`, titulo: 'Anfitrião da Taberna', dialogosPorCeu: mkDialog('Boas-vindas'), rumor: `Viajantes comentam segredos escondidos nas rotas vizinhas de ${realm}.` },
+        ...(loc.tipo === 'cidade'
+          ? [{ papel: 'ferreiro', nome: `Mestre Ferreiro de ${loc.nome}`, titulo: 'Armeiro Regional', dialogosPorCeu: mkDialog('Forja acesa'), rumor: `Minérios raros de ${realm} rendem armas superiores ao aço da costa.` }]
+          : []),
+        { papel: 'mercador', nome: `Mercadora de ${loc.nome}`, titulo: 'Suprimentos & Poções', dialogosPorCeu: mkDialog('Bons negócios'), rumor: `As caravanas entre ${loc.nome} e o resto de ${realm} precisam de escolta.` },
+        ...(loc.tipo === 'cidade'
+          ? [{ papel: 'guilda', nome: `Comandante de ${loc.nome}`, titulo: 'Guilda dos Aventureiros', dialogosPorCeu: mkDialog('Contratos abertos'), rumor: `A Guilda recompensa bem quem limpa masmorras e fortalezas em ${realm}.` }]
+          : []),
+        { papel: 'guarda', nome: `Sentinela de ${loc.nome}`, titulo: `Guarda de ${realm}`, dialogosPorCeu: mkDialog('Estrada vigiada'), rumor: `Consulte o Atlas (M) para traçar seu caminho pelos 6 Reinos sob Yggdrasil.` }
+      ]
+    : [
+        { papel: 'batedor', nome: `Batedor de ${loc.nome}`, titulo: `Explorador de ${realm}`, dialogosPorCeu: mkDialog('Atenção na trilha'), rumor: loc.descricao || `As criaturas de ${loc.nome} exigem preparo de nível ${lv}.` }
+      ];
+
+  const itensLoja = safeZone
+    ? [
+        { nome: `${theme.weapon} (Nv.${lv})`, slot: 'arma', weaponType: lv % 3 === 0 ? 'cajado' : lv % 2 === 0 ? 'arco' : 'espada' },
+        { nome: `${theme.armor} (Nv.${lv})`, slot: 'armadura' },
+        { nome: theme.potion, tipo: 'consumivel' }
+      ]
+    : [];
+
+  const missoes = safeZone
+    ? [
+        {
+          nome: `Segurança nas Rotas de ${loc.nome}`,
+          descricao: `Patrulhe os arredores de ${loc.nome} e derrote ameaças locais de ${realm}.`,
+          dialogoOferta: `Os caminhos perto de ${loc.nome} ficaram perigosos. Pode limpar a rota para nossas caravanas?`,
+          dialogoProgresso: `Continue a caçada nas áreas vizinhas de ${loc.nome} e volte quando concluir.`,
+          dialogoEntrega: `Excelente serviço! ${loc.nome} e ${realm} agradecem sua bravura.`
+        },
+        ...(loc.tipo === 'cidade'
+          ? [
+              {
+                nome: `Contrato de Elite: ${realm}`,
+                descricao: `Enfrente inimigos poderosos nas fronteiras de ${realm} em nome da Guilda de ${loc.nome}.`,
+                dialogoOferta: `A Guilda de ${loc.nome} abriu um contrato avançado para aventureiros de nível ${lv}+. Aceita o desafio?`,
+                dialogoProgresso: `O contrato da Guilda de ${loc.nome} ainda aguarda conclusão.`,
+                dialogoEntrega: `Impressionante! Sua fama cresce em todo o reino de ${realm}.`
+              }
+            ]
+          : [])
+      ]
+    : [];
+
+  const inimigos = safeZone
+    ? []
+    : [
+        { nome: `${theme.mob1}`, isBoss: false },
+        { nome: `${theme.mob2}`, isBoss: false },
+        ...(isBossZone ? [{ nome: `${theme.boss}`, isBoss: true }] : [{ nome: `${theme.mob3}`, isBoss: false }])
+      ];
+
+  return sanitizeLore({ subtitulo: `${realm} · Nível ${lv}`, npcs, itensLoja, missoes, inimigos }, 'pt');
+}
+
+// ================= POSICIONAMENTO DIRECIONAL DE PORTAIS (N/S/L/O) =================
+function computeDirectionEdge(fromLoc, toLoc) {
+  const dx = (toLoc.x ?? 50) - (fromLoc.x ?? 50);
+  const dy = (toLoc.y ?? 50) - (fromLoc.y ?? 50);
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? 'east' : 'west';
+  }
+  return dy >= 0 ? 'south' : 'north';
+}
+
+function getEdgePortalRect(edge, indexOnEdge) {
+  const offset = (indexOnEdge % 3) * 140 - (indexOnEdge > 0 ? 70 : 0);
+  if (edge === 'west') {
+    const y = Math.max(150, Math.min(680, 405 + offset));
+    return { x: 22, y, w: 56, h: 92, arriveX: 130, arriveY: y + 46 };
+  }
+  if (edge === 'east') {
+    const y = Math.max(150, Math.min(680, 405 + offset));
+    return { x: 1520, y, w: 56, h: 92, arriveX: 1455, arriveY: y + 46 };
+  }
+  if (edge === 'north') {
+    const x = Math.max(260, Math.min(1260, 755 + offset));
+    return { x, y: 24, w: 92, h: 52, arriveX: x + 46, arriveY: 132 };
+  }
+  const x = Math.max(260, Math.min(1260, 755 + offset));
+  return { x, y: 822, w: 92, h: 52, arriveX: x + 46, arriveY: 750 };
+}
+
+function getOppositeEdge(edge) {
+  if (edge === 'east') return 'west';
+  if (edge === 'west') return 'east';
+  if (edge === 'north') return 'south';
+  return 'north';
+}
+
+function buildDirectionalPortals(loc, atlasById) {
+  const edgeCounters = { north: 0, south: 0, east: 0, west: 0 };
+  const portals = [];
+
+  for (const neighborId of loc.conexoes || []) {
+    const neighbor = atlasById[neighborId];
+    if (!neighbor) continue;
+    const edge = computeDirectionEdge(loc, neighbor);
+    const idx = edgeCounters[edge];
+    edgeCounters[edge] += 1;
+    const rect = getEdgePortalRect(edge, idx);
+
+    // Target arrival coordinate inside neighbor: opposite edge or neighbor spawn if locked
+    const oppEdge = getOppositeEdge(edge);
+    const oppRect = getEdgePortalRect(oppEdge, 0);
+    const neighborMapFile = path.join(MAPS_DATA_DIR, `${neighborId}.json`);
+    const existingNeighbor = loadJson(neighborMapFile, null);
+
+    let targetX = oppRect.arriveX;
+    let targetY = oppRect.arriveY;
+    if (existingNeighbor && existingNeighbor.spawn) {
+      // If neighbor already exists, arrive at its matching portal or safe spawn
+      const matchingBack = (existingNeighbor.portals || []).find((p) => p.targetMapId === loc.id);
+      if (matchingBack) {
+        const cx = matchingBack.x + matchingBack.w / 2;
+        const cy = matchingBack.y + matchingBack.h / 2;
+        targetX = cx < 200 ? cx + 95 : cx > 1400 ? cx - 95 : cx;
+        targetY = cy < 150 ? cy + 85 : cy > 760 ? cy - 85 : cy;
+      } else {
+        targetX = existingNeighbor.spawn.x;
+        targetY = existingNeighbor.spawn.y;
+      }
+    }
+
+    const arrow = edge === 'east' ? '→' : edge === 'west' ? '←' : edge === 'north' ? '↑' : '↓';
+    portals.push({
+      id: `portal_${loc.id}_para_${neighborId}`,
+      label: `${arrow} ${neighbor.nome}`,
+      x: rect.x,
+      y: rect.y,
+      w: rect.w,
+      h: rect.h,
+      targetMapId: neighborId,
+      targetX: Math.round(targetX),
+      targetY: Math.round(targetY),
+      color: neighbor.tipo === 'cidade' || neighbor.tipo === 'vila' ? '#facc15' : '#38bdf8'
+    });
+  }
+
+  return portals;
+}
+
+function buildWaterZonesForBiome(loc) {
+  if (!WATER_BIOMES.has(loc.bioma)) return [];
+  if (loc.bioma === 'cidade_oasis' || loc.bioma === 'clareira_magica') {
+    return [{ x: 690, y: 400, w: 220, h: 140, type: 'fountain' }];
+  }
+  return [{ x: 0, y: 740, w: 1600, h: 160, type: 'sea' }];
+}
+
+function buildCollidersForMap(loc, portals) {
+  // Corner border blocks only — leaving N/S/E/W portal passages 100% open & unstuck!
+  const colliders = [
+    { x: 0, y: 0, w: 220, h: 64, label: 'Canto Noroeste' },
+    { x: 1380, y: 0, w: 220, h: 64, label: 'Canto Nordeste' }
+  ];
+  const hasSouthPortal = portals.some((p) => p.y > 760);
+  if (!hasSouthPortal && WATER_BIOMES.has(loc.bioma) && loc.bioma !== 'cidade_oasis' && loc.bioma !== 'clareira_magica') {
+    colliders.push({ x: 0, y: 815, w: 1600, h: 85, label: 'Água Costeira Sul' });
+  }
+  return colliders;
+}
+
+// ================= INTERIORES AUTOMÁTICOS (TEMPLATES TRAVADOS + AMBIENTTINT) =================
+function buildSettlementInteriors(cityMapJson, loc, lockedConfig, lockedMapIds, unlockLocked) {
   if (loc.tipo !== 'cidade' && loc.tipo !== 'vila') return [];
   const templates = lockedConfig.approvedInteriorTemplates || {};
   const tints = lockedConfig.realmAmbientTints || {};
-  const realmTint = tints[loc.reinoId] || { color: '#f59e0b', alpha: 0.06, label: 'Luz Interna' };
-  const createdInteriors = [];
+  const tint = loc.ambientTint || tints[loc.reinoId] || { color: '#f59e0b', alpha: 0.06 };
+  const created = [];
 
-  for (const def of INTERIOR_TEMPLATE_DEFS) {
+  for (const def of CITY_INTERIOR_DEFS) {
     if (def.cityOnly && loc.tipo !== 'cidade') continue;
-    const interiorId = `${loc.id}_${def.suffix}`;
+    const interiorId = `${def.prefix}_${loc.id}`;
     if (lockedMapIds.has(interiorId) && !unlockLocked) continue;
 
-    const templateBg = templates[def.key] || `/assets/maps/${def.sourceJson.replace(/\.json$/, '.jpg')}`;
-    const sourcePath = path.join(MAPS_DATA_DIR, def.sourceJson);
-    const baseTemplate = fs.existsSync(sourcePath) ? loadJson(sourcePath) : null;
+    const templateBg = templates[def.key] || `/assets/maps/${def.sourceJson.replace(/\.json$/, '.jpeg')}`;
+    const baseTemplate = loadJson(path.join(MAPS_DATA_DIR, def.sourceJson), null);
 
     const interiorJson = {
       id: interiorId,
-      nome: `${def.titlePrefix} ${loc.nome}`,
+      nome: `${def.title} ${loc.nome}`,
       subtitulo: `${loc.nome} · ${loc.reino}`,
       reino: loc.reino,
+      reinoId: loc.reinoId,
       theme: def.key,
       safeZone: true,
       isInterior: true,
       width: 1600,
       height: 900,
       backgroundImage: templateBg,
-      ambientTint: { color: realmTint.color, alpha: realmTint.alpha },
-      spawn: baseTemplate && baseTemplate.spawn ? { ...baseTemplate.spawn } : { x: 800, y: 620 },
+      ambientTint: { color: tint.color, alpha: tint.alpha },
+      spawn: baseTemplate && baseTemplate.spawn ? { ...baseTemplate.spawn } : { x: 800, y: 650 },
       colliders: baseTemplate && Array.isArray(baseTemplate.colliders) ? baseTemplate.colliders : [],
       spawns: [],
       portals: [
@@ -284,7 +671,7 @@ function attachTemplateInteriorsForSettlement(cityMapJson, loc, lockedConfig, lo
           h: 60,
           targetMapId: loc.id,
           targetX: def.door.x + Math.round(def.door.w / 2),
-          targetY: def.door.y + def.door.h + 38,
+          targetY: def.door.y + def.door.h + 44,
           color: '#facc15'
         }
       ],
@@ -294,7 +681,7 @@ function attachTemplateInteriorsForSettlement(cityMapJson, loc, lockedConfig, lo
     };
 
     saveJson(path.join(MAPS_DATA_DIR, `${interiorId}.json`), interiorJson);
-    createdInteriors.push(interiorId);
+    created.push({ id: interiorId, role: def.role, name: interiorJson.nome });
 
     cityMapJson.portals = cityMapJson.portals || [];
     if (!cityMapJson.portals.some((p) => p.targetMapId === interiorId)) {
@@ -314,389 +701,186 @@ function attachTemplateInteriorsForSettlement(cityMapJson, loc, lockedConfig, lo
     }
   }
 
-  return createdInteriors;
+  return created;
 }
 
-async function generateRegionContentWithLlama(loc, safeZone, accountId, apiToken) {
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${LLAMA_MODEL}`;
-  const systemPrompt =
-    'Você é um designer de RPG de alta fantasia para o jogo "Sob o Céu de Yggdrasil". ' +
-    'Responda EXCLUSIVAMENTE com um objeto JSON válido (sem markdown, sem crases, sem texto extra). ' +
-    'REGRA ABSOLUTA: NUNCA use termos proibidos de répteis alados lendários em português ou inglês.';
+// ================= MERGE IDEMPOTENTE DE DADOS POR LOCAL =================
+function ensureScaledRealmItems(loc, rawShopItems, allItems) {
+  const lv = Math.max(1, Number(loc.nivelRecomendado) || 1);
+  const createdIds = [];
+  const list = Array.isArray(rawShopItems) && rawShopItems.length > 0 ? rawShopItems : [];
 
-  const userPrompt = JSON.stringify({
-    tarefa: 'Gerar conteúdo em português para um novo local do jogo',
-    local: {
-      id: loc.id,
-      nome: loc.nome,
-      reino: loc.reino,
-      bioma: loc.bioma,
-      tipo: loc.tipo,
-      nivelRecomendado: loc.nivelRecomendado,
-      safeZone
-    },
-    formatoEsperado: {
-      subtitulo: 'Frase curta atmosférica',
-      descricao: 'Descrição em 1-2 frases',
-      npcs: [
-        {
-          id: `${loc.id}_npc_1`,
-          nome: 'Nome memorável',
-          titulo: 'Papel no local',
-          role: 'quest | shop | lore',
-          dialogosPorCeu: {
-            '1': 'Fala sob o Céu Claro dos Deuses',
-            '2': 'Fala sob os Primeiros Sinais Sombrios',
-            '3': 'Fala sob a Tempestade no Cume'
-          },
-          opcoesDialogo: [
-            { label: 'Sobre este local', resposta: 'Explicação rica sobre a região' }
-          ]
-        }
-      ],
-      missao: {
-        id: `quest_${loc.id}`,
-        nome: 'Título da missão local',
-        descricao: 'Objetivo claro da missão',
-        dialogoOferta: 'Fala ao oferecer a missão',
-        dialogoProgresso: 'Fala enquanto em andamento',
-        dialogoEntrega: 'Fala ao entregar a missão'
-      },
-      inimigos: safeZone
-        ? []
-        : [
-            {
-              id: `${loc.id}_inimigo_1`,
-              nome: 'Nome do inimigo coerente com o bioma',
-              hp: 90 + loc.nivelRecomendado * 26,
-              dano: 9 + loc.nivelRecomendado * 3,
-              velocidade: 105,
-              xp: 40 + loc.nivelRecomendado * 18
-            }
-          ]
-    },
-    regras: [
-      'Crie 2 NPCs únicos em npcs.',
-      safeZone ? 'Deixe inimigos vazio ([]).' : 'Crie 2 ou 3 inimigos distintos coerentes com o bioma e nivelRecomendado.'
-    ]
-  });
+  for (const raw of list.slice(0, 3)) {
+    const itemId = slugId(`${loc.id}_${raw.nome || raw.slot || 'item'}`, `${loc.id}_item_${createdIds.length + 1}`);
+    createdIds.push(itemId);
+    if (allItems.some((i) => i.id === itemId)) continue;
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt }
-      ],
-      max_tokens: 1400
-    })
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Llama (${res.status}): ${body.slice(0, 220)}`);
-  }
-
-  const json = await res.json();
-  const rawText = String((json.result && (json.result.response || json.result.text)) || '').trim();
-  const start = rawText.indexOf('{');
-  const end = rawText.lastIndexOf('}');
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('Modelo de texto não retornou JSON parseável.');
-  }
-
-  const parsed = JSON.parse(rawText.slice(start, end + 1));
-  return sanitizeLoreText(parsed);
-}
-
-function buildFallbackRegionContent(loc, safeZone) {
-  const baseLv = Math.max(1, Number(loc.nivelRecomendado) || 3);
-  return {
-    subtitulo: `${loc.reino} — Nível ${baseLv}`,
-    descricao: loc.descricao || `Região inexplorada de ${loc.reino}.`,
-    npcs: [
-      {
-        id: `${loc.id}_guia`,
-        nome: `Guardião de ${loc.nome}`,
-        titulo: `Batedor de ${loc.reino}`,
-        role: 'quest',
-        dialogosPorCeu: {
-          '1': `Bons ventos em ${loc.nome}! Sob o Céu Claro dos Deuses as trilhas de ${loc.reino} ficam mais visíveis.`,
-          '2': `Os Primeiros Sinais Sombrios deixaram as redondezas de ${loc.nome} mais tensas. Fique atento!`,
-          '3': `A Tempestade no Cume sacode ${loc.nome}! Só aventureiros preparados avançam neste tempo.`
-        },
-        opcoesDialogo: [
-          { label: `Sobre ${loc.nome}`, resposta: loc.descricao || `${loc.nome} é um ponto estratégico de ${loc.reino}.` }
-        ]
-      }
-    ],
-    missao: {
-      id: `quest_${loc.id}`,
-      nome: `Reconhecimento em ${loc.nome}`,
-      descricao: `Explore ${loc.nome} e elimine ameaças locais para proteger as rotas de ${loc.reino}.`,
-      dialogoOferta: `Precisamos garantir a segurança das rotas em ${loc.nome}. Pode ajudar?`,
-      dialogoProgresso: `Continue patrulhando ${loc.nome} até concluir o objetivo.`,
-      dialogoEntrega: `Excelente trabalho! ${loc.nome} está mais segura graças a você.`
-    },
-    inimigos: safeZone
-      ? []
-      : [
-          {
-            id: `${loc.id}_saqueador`,
-            nome: `Saqueador de ${loc.nome}`,
-            hp: 95 + baseLv * 24,
-            dano: 9 + baseLv * 3,
-            velocidade: 108,
-            xp: 45 + baseLv * 16
-          },
-          {
-            id: `${loc.id}_sentinela`,
-            nome: `Fera de ${loc.reino}`,
-            hp: 120 + baseLv * 28,
-            dano: 11 + baseLv * 3,
-            velocidade: 100,
-            xp: 55 + baseLv * 20
-          }
-        ]
-  };
-}
-
-function wireBidirectionalPortals(newMapData, loc, atlasById) {
-  const slotPositions = [
-    { x: 24, y: 390, w: 56, h: 92, spawnBackX: 135, spawnBackY: 435 },
-    { x: 1515, y: 390, w: 56, h: 92, spawnBackX: 1455, spawnBackY: 435 },
-    { x: 760, y: 32, w: 80, h: 52, spawnBackX: 800, spawnBackY: 135 },
-    { x: 760, y: 815, w: 80, h: 52, spawnBackX: 800, spawnBackY: 750 }
-  ];
-
-  let slotIdx = 0;
-  for (const neighborId of loc.conexoes || []) {
-    const neighborFile = path.join(MAPS_DATA_DIR, `${neighborId}.json`);
-    if (!fs.existsSync(neighborFile)) continue;
-
-    const neighborMap = loadJson(neighborFile);
-    const neighborLoc = atlasById[neighborId];
-    const slot = slotPositions[slotIdx % slotPositions.length];
-    slotIdx += 1;
-
-    // Add portal from new map -> existing neighbor
-    const alreadyHas = (newMapData.portals || []).some((p) => p.targetMapId === neighborId);
-    if (!alreadyHas) {
-      newMapData.portals.push({
-        id: `portal_${loc.id}_para_${neighborId}`,
-        label: `← ${neighborMap.nome || (neighborLoc && neighborLoc.nome) || neighborId}`,
-        x: slot.x,
-        y: slot.y,
-        w: slot.w,
-        h: slot.h,
-        targetMapId: neighborId,
-        targetX: (neighborMap.spawn && neighborMap.spawn.x) || 800,
-        targetY: (neighborMap.spawn && neighborMap.spawn.y) || 450,
-        color: '#38bdf8'
+    if (raw.tipo === 'consumivel' || raw.slot === 'consumivel') {
+      const heal = 35 + lv * 10;
+      allItems.push({
+        id: itemId,
+        nome: String(raw.nome || `Elixir de ${loc.nome}`).slice(0, 42),
+        tipo: 'consumivel',
+        slot: null,
+        weaponType: null,
+        twoHanded: false,
+        statsBonus: { healHp: heal, healMp: Math.round(heal * 0.65) },
+        valorOuro: 15 + lv * 5,
+        requirements: { minLevel: Math.max(1, lv - 1), allowedClasses: [], minStats: {}, minReputation: null },
+        descricao: `Suprimento tradicional de ${loc.nome} (${loc.reino}). Restaura ${heal} HP e ${Math.round(heal * 0.65)} MP.`
+      });
+    } else if (raw.slot === 'armadura') {
+      allItems.push({
+        id: itemId,
+        nome: String(raw.nome || `Armadura de ${loc.nome}`).slice(0, 42),
+        tipo: 'equipamento',
+        slot: 'armadura',
+        weaponType: null,
+        twoHanded: false,
+        statsBonus: { def: 3 + Math.round(lv * 1.4), hp: 10 + lv * 6 },
+        valorOuro: 40 + lv * 18,
+        requirements: { minLevel: Math.max(1, lv - 1), allowedClasses: [], minStats: { CON: Math.min(18, 10 + Math.floor(lv / 4)) }, minReputation: null },
+        descricao: `Proteção forjada em ${loc.nome}, adaptada aos perigos de ${loc.reino}.`
+      });
+    } else {
+      const wType = ['espada', 'machado', 'adaga', 'arco', 'cajado', 'maca', 'besta'].includes(raw.weaponType)
+        ? raw.weaponType
+        : 'espada';
+      allItems.push({
+        id: itemId,
+        nome: String(raw.nome || `Arma de ${loc.nome}`).slice(0, 42),
+        tipo: 'equipamento',
+        slot: 'arma',
+        weaponType: wType,
+        twoHanded: wType === 'machado' || wType === 'arco' || wType === 'besta',
+        statsBonus: { atk: 7 + Math.round(lv * 2.2), crit: Number((0.02 + Math.min(0.12, lv * 0.005)).toFixed(3)) },
+        valorOuro: 45 + lv * 22,
+        requirements: { minLevel: Math.max(1, lv - 1), allowedClasses: [], minStats: {}, minReputation: null },
+        descricao: `Arma artesanal de ${loc.nome}, cobiçada por aventureiros de ${loc.reino}.`
       });
     }
-
-    // Add return portal from existing neighbor -> new map
-    neighborMap.portals = neighborMap.portals || [];
-    const neighborHasReturn = neighborMap.portals.some((p) => p.targetMapId === loc.id);
-    if (!neighborHasReturn) {
-      const returnSlot =
-        neighborMap.id === 'porto_valenmar'
-          ? { x: 760, y: 215, w: 72, h: 40 }
-          : { x: 1515, y: 220 + (neighborMap.portals.length * 120) % 420, w: 56, h: 92 };
-      neighborMap.portals.push({
-        id: `portal_${neighborId}_para_${loc.id}`,
-        label: `${loc.nome} →`,
-        x: returnSlot.x,
-        y: returnSlot.y,
-        w: returnSlot.w,
-        h: returnSlot.h,
-        targetMapId: loc.id,
-        targetX: slot.spawnBackX,
-        targetY: slot.spawnBackY,
-        color: '#facc15'
-      });
-      saveJson(neighborFile, neighborMap);
-      console.log(`  ⇄ Portal bidirecional conectado em data/maps/${neighborId}.json`);
-    }
   }
+
+  return createdIds;
 }
 
-async function processLocation(loc, atlas, atlasById, options) {
-  const { accountId, apiToken, force, unlockLocked, dryRun, withSprites, lockedConfig, lockedMapIds } = options;
+async function generateLocationData(loc, atlas, atlasById, options) {
+  const { accountId, apiToken, force, unlockLocked, dryRun, noAi, lockedConfig, lockedMapIds } = options;
   const mapJsonPath = path.join(MAPS_DATA_DIR, `${loc.id}.json`);
-  const mapImgPath = path.join(PUBLIC_MAPS_DIR, `${loc.id}.jpg`);
   const safeZone = loc.tipo === 'cidade' || loc.tipo === 'vila';
+  const isBossZone = loc.tipo === 'masmorra' || loc.tipo === 'fortaleza';
 
   if (lockedMapIds.has(loc.id) && !unlockLocked) {
-    console.log(`[BLOQUEADO] ${loc.nome} (${loc.id}) está protegido em data/locked_maps.json — mesmo com --force não será sobrescrito (use --unlock-locked para liberar).`);
-    return { blocked: true };
+    console.log(`[BLOQUEADO] ${loc.nome} (${loc.id}) protegido em data/locked_maps.json — pulando geração de dados.`);
+    return { blocked: true, dataDone: true };
   }
 
   if (fs.existsSync(mapJsonPath) && !force) {
-    console.log(`[PULADO] ${loc.nome} (${loc.id}) já possui mapa em data/maps/${loc.id}.json (use --force para regerar).`);
-    return { skipped: true };
+    console.log(`[DADOS OK] ${loc.nome} (${loc.id}) já existe em data/maps/${loc.id}.json.`);
+    return { skipped: true, dataDone: true };
   }
-
-  console.log(`\n=== Gerando Local: ${loc.nome} (${loc.id}) | Reino: ${loc.reino} | Nv. ${loc.nivelRecomendado} ===`);
 
   if (dryRun) {
-    console.log(`  [DRY-RUN] Geraria imagem 16:9 -> public/assets/maps/${loc.id}.jpg (validada pelo Juiz ${VISION_MODEL}, máx ${MAX_PERSPECTIVE_ATTEMPTS} tentativas)`);
-    console.log(`  [DRY-RUN] Geraria textos/NPCs/missão/inimigos via ${LLAMA_MODEL}`);
-    if (safeZone) {
-      const tint = (lockedConfig.realmAmbientTints && lockedConfig.realmAmbientTints[loc.reinoId]) || { color: '#f59e0b', alpha: 0.06 };
-      console.log(`  [DRY-RUN] Reutilizaria templates de interiores aprovados de data/locked_maps.json com ambientTint ${tint.color} (alpha ${tint.alpha})`);
-    }
-    console.log(`  [DRY-RUN] Salvaria data/maps/${loc.id}.json (safeZone=${safeZone}) e conectaria conexões: ${(loc.conexoes || []).join(', ')}`);
-    return { dryRun: true };
+    console.log(`  [DRY-RUN DADOS] ${loc.nome} (${loc.id}) | Reino: ${loc.reino} | Nv.${loc.nivelRecomendado} | safeZone=${safeZone} | chefe=${isBossZone}`);
+    return { dryRun: true, dataDone: false };
   }
 
-  // 1. Generate 2.5D hand-painted map JPG (if missing or --force) with automatic Vision perspective judge
-  if (!fs.existsSync(mapImgPath) || force) {
-    console.log(`  [1/3] Pintando mapa 2.5D via ${FLUX_MODEL} + validando perspectiva via ${VISION_MODEL}...`);
-    const imgRes = await generateMapImage(loc, accountId, apiToken);
-    if (imgRes) {
-      console.log(`  ✓ Mapa salvo em public/assets/maps/${loc.id}.jpg`);
-    }
-    await sleep(REQUEST_DELAY_MS);
-  } else {
-    console.log(`  [1/3] Imagem public/assets/maps/${loc.id}.jpg já existe, reutilizando.`);
-  }
-
-  // 2. Generate lore, NPCs, quest & enemies via Llama
-  console.log(`  [2/3] Gerando NPCs, diálogos dinâmicos e missão via ${LLAMA_MODEL}...`);
   let content;
-  try {
-    content = await generateRegionContentWithLlama(loc, safeZone, accountId, apiToken);
-  } catch (err) {
-    console.warn(`  ! Aviso Llama (${err.message}); aplicando template seguro local.`);
-    content = buildFallbackRegionContent(loc, safeZone);
+  if (!noAi && accountId && apiToken) {
+    try {
+      content = await generateRegionContentWithLlama(loc, safeZone, isBossZone, accountId, apiToken);
+    } catch (err) {
+      if (isQuotaError(err)) throw err;
+      console.warn(`  ! Fallback determinístico para ${loc.id} (Llama: ${err.message})`);
+      content = buildDeterministicContent(loc, safeZone, isBossZone);
+    }
+  } else {
+    content = buildDeterministicContent(loc, safeZone, isBossZone);
   }
 
-  // 3. Persist enemies, NPCs, quest, map JSON and bidirectional portals
+  // Merge fallback fields if Llama returned incomplete arrays
+  const fallback = buildDeterministicContent(loc, safeZone, isBossZone);
+  if (!Array.isArray(content.npcs) || content.npcs.length === 0) content.npcs = fallback.npcs;
+  if (safeZone && (!Array.isArray(content.itensLoja) || content.itensLoja.length === 0)) content.itensLoja = fallback.itensLoja;
+  if (safeZone && (!Array.isArray(content.missoes) || content.missoes.length === 0)) content.missoes = fallback.missoes;
+  if (!safeZone && (!Array.isArray(content.inimigos) || content.inimigos.length === 0)) content.inimigos = fallback.inimigos;
+
   const npcsPath = path.join(DATA_DIR, 'npcs.json');
   const questsPath = path.join(DATA_DIR, 'quests.json');
   const enemiesPath = path.join(DATA_DIR, 'enemies.json');
-  const allNpcs = loadJson(npcsPath);
-  const allQuests = loadJson(questsPath);
-  const allEnemies = loadJson(enemiesPath);
+  const itemsPath = path.join(DATA_DIR, 'items.json');
 
+  const allNpcs = loadJson(npcsPath, []);
+  const allQuests = loadJson(questsPath, []);
+  const allEnemies = loadJson(enemiesPath, []);
+  const allItems = loadJson(itemsPath, []);
+
+  const lv = Math.max(1, Number(loc.nivelRecomendado) || 1);
+  const createdItemIds = safeZone ? ensureScaledRealmItems(loc, content.itensLoja, allItems) : [];
+  if (createdItemIds.length > 0) saveJson(itemsPath, allItems);
+
+  // Enemies & Bosses
   const createdEnemyIds = [];
-  if (!safeZone && Array.isArray(content.inimigos)) {
-    content.inimigos.slice(0, 3).forEach((rawEnemy, idx) => {
-      const eid = slugId(rawEnemy.id, `${loc.id}_inimigo_${idx + 1}`);
+  if (!safeZone) {
+    const rawEnemies = content.inimigos.slice(0, 3);
+    if (isBossZone && !rawEnemies.some((e) => e.isBoss)) {
+      rawEnemies.push(fallback.inimigos.find((e) => e.isBoss) || { nome: `Guardião Chefe de ${loc.nome}`, isBoss: true });
+    }
+    rawEnemies.forEach((rawEnemy, idx) => {
+      const isBoss = Boolean(rawEnemy.isBoss);
+      const eid = slugId(`${loc.id}_${rawEnemy.nome || (isBoss ? 'chefe' : `inimigo_${idx + 1}`)}`, `${loc.id}_mob_${idx + 1}`);
       createdEnemyIds.push(eid);
       if (!allEnemies.some((e) => e.id === eid)) {
-        const lv = Math.max(1, Number(loc.nivelRecomendado) || 2);
+        const bossMult = isBoss ? 2.6 : 1;
+        const rarePool = allItems.filter((it) => it.tipo === 'equipamento' && (it.requirements?.minLevel || 1) >= Math.max(1, lv - 2));
+        const rareDrop = rarePool.length > 0 ? rarePool[lv % rarePool.length].id : 'amuleto_safira';
         allEnemies.push({
           id: eid,
-          nome: String(rawEnemy.nome || `Guardião de ${loc.nome}`).slice(0, 36),
-          hp: Math.max(80, Number(rawEnemy.hp) || 95 + lv * 24),
-          dano: Math.max(8, Number(rawEnemy.dano) || 9 + lv * 3),
-          velocidade: Math.max(80, Math.min(145, Number(rawEnemy.velocidade) || 105)),
-          alcance: 44,
-          agro: 215,
-          recargaMs: 1000,
-          respawnMs: 6500,
-          xp: Math.max(35, Number(rawEnemy.xp) || 40 + lv * 18),
-          goldMin: 8 + lv * 3,
-          goldMax: 16 + lv * 5,
-          cor: '#dc2626',
-          corDetalhe: '#fde047',
-          lootTable: [
-            { itemId: 'pocao_vida_menor', chance: 0.42 },
-            { itemId: 'pocao_mana_menor', chance: 0.35 }
-          ]
+          nome: String(rawEnemy.nome || `Guardião de ${loc.nome}`).slice(0, 40),
+          isBoss,
+          hp: Math.round((75 + lv * 28) * bossMult),
+          dano: Math.round((7 + lv * 3.2) * (isBoss ? 1.45 : 1)),
+          velocidade: isBoss ? 96 : Math.min(138, 95 + lv * 2),
+          alcance: isBoss ? 56 : 44,
+          agro: isBoss ? 270 : 220,
+          recargaMs: isBoss ? 1150 : 980,
+          respawnMs: isBoss ? 14000 : 6500,
+          xp: Math.round((32 + lv * 18) * (isBoss ? 3.2 : 1)),
+          goldMin: Math.round((7 + lv * 3) * (isBoss ? 2.5 : 1)),
+          goldMax: Math.round((14 + lv * 5) * (isBoss ? 3.2 : 1)),
+          cor: isBoss ? '#991b1b' : '#dc2626',
+          corDetalhe: isBoss ? '#facc15' : '#fde047',
+          lootTable: isBoss
+            ? [
+                { itemId: rareDrop, chance: 0.65 },
+                { itemId: 'pocao_vida_menor', chance: 0.85 },
+                { itemId: 'pocao_mana_menor', chance: 0.7 }
+              ]
+            : [
+                { itemId: 'pocao_vida_menor', chance: 0.4 },
+                { itemId: 'pocao_mana_menor', chance: 0.3 }
+              ]
         });
       }
     });
     saveJson(enemiesPath, allEnemies);
   }
 
-  const npcCoords = [
-    { x: 640, y: 360 },
-    { x: 960, y: 390 },
-    { x: 800, y: 520 }
-  ];
-  let primaryQuestNpcId = null;
-
-  (content.npcs || []).slice(0, 3).forEach((rawNpc, idx) => {
-    const nid = slugId(rawNpc.id, `${loc.id}_npc_${idx + 1}`);
-    if (!primaryQuestNpcId) primaryQuestNpcId = nid;
-    if (!allNpcs.some((n) => n.id === nid)) {
-      const pt = npcCoords[idx % npcCoords.length];
-      const role = ['quest', 'shop', 'lore', 'guard'].includes(rawNpc.role) ? rawNpc.role : (idx === 0 ? 'quest' : 'lore');
-      allNpcs.push({
-        id: nid,
-        nome: String(rawNpc.nome || `Morador de ${loc.nome}`).slice(0, 36),
-        titulo: String(rawNpc.titulo || `Habitante de ${loc.reino}`).slice(0, 44),
-        mapId: loc.id,
-        x: pt.x,
-        y: pt.y,
-        role,
-        cor: role === 'shop' ? '#db2777' : '#d97706',
-        corDetalhe: '#fde047',
-        shopItems: role === 'shop' ? ['pocao_vida_menor', 'pocao_mana_menor', 'hidromel_dourado'] : undefined,
-        dialogosPorCeu: {
-          '1': (rawNpc.dialogosPorCeu && rawNpc.dialogosPorCeu['1']) || `Bem-vindo a ${loc.nome}!`,
-          '2': (rawNpc.dialogosPorCeu && rawNpc.dialogosPorCeu['2']) || `O céu escureceu sobre ${loc.nome}...`,
-          '3': (rawNpc.dialogosPorCeu && rawNpc.dialogosPorCeu['3']) || `A tempestade castiga ${loc.nome}!`
-        },
-        opcoesDialogo: Array.isArray(rawNpc.opcoesDialogo) ? rawNpc.opcoesDialogo.slice(0, 3) : []
-      });
-    }
-  });
-  saveJson(npcsPath, allNpcs);
-
-  if (content.missao && primaryQuestNpcId && createdEnemyIds.length > 0) {
-    const qid = slugId(content.missao.id, `quest_${loc.id}`);
-    if (!allQuests.some((q) => q.id === qid)) {
-      const lv = Math.max(1, Number(loc.nivelRecomendado) || 2);
-      const targetEnemy = allEnemies.find((e) => e.id === createdEnemyIds[0]);
-      allQuests.push({
-        id: qid,
-        nome: String(content.missao.nome || `Patrulha em ${loc.nome}`).slice(0, 48),
-        npcId: primaryQuestNpcId,
-        prereqQuestId: null,
-        repeatable: false,
-        descricao: String(content.missao.descricao || `Derrote ameaças em ${loc.nome}.`),
-        objetivos: [
-          {
-            id: `kill_${createdEnemyIds[0]}`,
-            tipo: 'kill',
-            enemyId: createdEnemyIds[0],
-            label: targetEnemy ? targetEnemy.nome : 'Inimigo local',
-            required: 3
-          }
-        ],
-        recompensas: {
-          xp: 75 + lv * 30,
-          gold: 40 + lv * 16,
-          reputation: { valenmar: 8 },
-          classLevel3Gear: false
-        },
-        dialogoOferta: content.missao.dialogoOferta || `Ajude-nos em ${loc.nome}!`,
-        dialogoProgresso: content.missao.dialogoProgresso || `Continue sua missão em ${loc.nome}.`,
-        dialogoEntrega: content.missao.dialogoEntrega || `Obrigado por proteger ${loc.nome}!`
-      });
-      saveJson(questsPath, allQuests);
-    }
-  }
-
+  // External map JSON + Directional Portals + Interiors
+  const portals = buildDirectionalPortals(loc, atlasById);
   const spawnPoints = [
-    { x: 560, y: 420 },
-    { x: 860, y: 480 },
-    { x: 1120, y: 410 }
+    { x: 540, y: 390 },
+    { x: 860, y: 490 },
+    { x: 1120, y: 420 },
+    { x: 960, y: 310 }
   ];
+
   const mapJson = {
     id: loc.id,
     nome: loc.nome,
-    subtitulo: content.subtitulo || `${loc.reino} — Nível ${loc.nivelRecomendado}`,
+    subtitulo: content.subtitulo || `${loc.reino} · Nível ${lv}`,
     reino: loc.reino,
+    reinoId: loc.reinoId,
     bioma: loc.bioma,
     theme: loc.bioma || 'padrao',
     safeZone,
@@ -704,88 +888,295 @@ async function processLocation(loc, atlas, atlasById, options) {
     width: 1600,
     height: 900,
     backgroundImage: `/assets/maps/${loc.id}.jpg`,
-    spawn: { x: 800, y: 450 },
-    colliders: [
-      { x: 0, y: 0, w: 1600, h: 64, label: 'Borda Norte' },
-      { x: 0, y: 840, w: 1600, h: 60, label: 'Borda Sul' }
-    ],
+    ambientTint: loc.ambientTint || (lockedConfig.realmAmbientTints && lockedConfig.realmAmbientTints[loc.reinoId]) || null,
+    spawn: { x: 800, y: 460 },
+    colliders: buildCollidersForMap(loc, portals),
     spawns: createdEnemyIds.map((eid, idx) => ({
       enemyId: eid,
       x: spawnPoints[idx % spawnPoints.length].x,
       y: spawnPoints[idx % spawnPoints.length].y
     })),
-    portals: [],
-    decoracoes: { postes: [] },
-    waterZones: [],
+    portals,
+    decoracoes: {
+      postes: safeZone
+        ? [
+            { x: 350, y: 350 },
+            { x: 800, y: 340 },
+            { x: 1220, y: 350 }
+          ]
+        : [{ x: 780, y: 440 }]
+    },
+    waterZones: buildWaterZonesForBiome(loc),
     animatedProps: []
   };
 
-  const createdInteriors = attachTemplateInteriorsForSettlement(mapJson, loc, lockedConfig, lockedMapIds, unlockLocked);
-  if (createdInteriors.length > 0) {
-    console.log(`  ✓ Interiores criados a partir dos templates aprovados (com ambientTint): ${createdInteriors.join(', ')}`);
-  }
-
-  wireBidirectionalPortals(mapJson, loc, atlasById);
+  const createdInteriors = buildSettlementInteriors(mapJson, loc, lockedConfig, lockedMapIds, unlockLocked);
   saveJson(mapJsonPath, mapJson);
+
+  // NPCs (placed inside city/village interiors + exterior guide/scout)
+  const interiorByRole = Object.fromEntries(createdInteriors.map((i) => [i.role, i.id]));
+  const shopBase = ['pocao_vida_menor', 'pocao_mana_menor', ...createdItemIds];
+  let questGiverNpcId = null;
+
+  (content.npcs || []).slice(0, 5).forEach((rawNpc, idx) => {
+    const papel = String(rawNpc.papel || (safeZone ? 'guarda' : 'batedor')).toLowerCase();
+    const nid = slugId(`${loc.id}_${papel}_${idx + 1}`, `${loc.id}_npc_${idx + 1}`);
+    if (allNpcs.some((n) => n.id === nid)) {
+      if (!questGiverNpcId) questGiverNpcId = nid;
+      return;
+    }
+
+    let targetMapId = loc.id;
+    let nx = 760 + idx * 65;
+    let ny = 420;
+    let role = 'lore';
+    let shopItems;
+
+    if (papel.includes('tavern') && interiorByRole.tavern) {
+      targetMapId = interiorByRole.tavern;
+      nx = 800;
+      ny = 290;
+      role = 'shop';
+      shopItems = ['hidromel_dourado', 'ensopado_porto', 'pocao_vida_menor'];
+    } else if (papel.includes('ferr') && interiorByRole.blacksmith) {
+      targetMapId = interiorByRole.blacksmith;
+      nx = 760;
+      ny = 310;
+      role = 'shop';
+      shopItems = shopBase;
+    } else if (papel.includes('merc') && interiorByRole.merchant) {
+      targetMapId = interiorByRole.merchant;
+      nx = 800;
+      ny = 300;
+      role = 'shop';
+      shopItems = shopBase;
+    } else if (papel.includes('guild') && interiorByRole.guild) {
+      targetMapId = interiorByRole.guild;
+      nx = 1080;
+      ny = 340;
+      role = 'quest';
+      questGiverNpcId = nid;
+    } else {
+      role = safeZone ? 'quest' : 'lore';
+      if (!questGiverNpcId) questGiverNpcId = nid;
+      nx = 660 + (idx % 3) * 140;
+      ny = 410 + Math.floor(idx / 3) * 90;
+    }
+
+    const dlg = rawNpc.dialogosPorCeu || {};
+    allNpcs.push({
+      id: nid,
+      nome: String(rawNpc.nome || `Habitante de ${loc.nome}`).slice(0, 38),
+      titulo: String(rawNpc.titulo || `Cidadão de ${loc.reino}`).slice(0, 44),
+      mapId: targetMapId,
+      x: nx,
+      y: ny,
+      role,
+      cor: role === 'shop' ? '#db2777' : role === 'quest' ? '#d97706' : '#38bdf8',
+      corDetalhe: '#fde047',
+      ...(shopItems ? { shopItems } : {}),
+      dialogosPorCeu: {
+        '1': String(dlg['1'] || `Boas-vindas a ${loc.nome}! O céu claro abençoa ${loc.reino}.`),
+        '2': String(dlg['2'] || `O céu escureceu em ${loc.nome}... redobre o cuidado pelas estradas.`),
+        '3': String(dlg['3'] || `A Tempestade no Cume sacode ${loc.nome}!`)
+      },
+      opcoesDialogo: [
+        {
+          label: `Rumores de ${loc.reino}`,
+          resposta: String(rawNpc.rumor || loc.descricao || `${loc.nome} guarda caminhos para regiões vizinhas.`)
+        }
+      ]
+    });
+  });
+  saveJson(npcsPath, allNpcs);
+
+  // Quests for Cities & Villages (linked to connected non-safe neighbor enemies)
+  if (safeZone && questGiverNpcId && Array.isArray(content.missoes)) {
+    const repKey = REALM_REPUTATION_KEY[loc.reinoId] || 'valenmar';
+    const neighborEnemyIds = [];
+    for (const nbId of loc.conexoes || []) {
+      const nbMap = loadJson(path.join(MAPS_DATA_DIR, `${nbId}.json`), null);
+      if (nbMap && Array.isArray(nbMap.spawns)) {
+        for (const sp of nbMap.spawns) {
+          if (sp.enemyId && !neighborEnemyIds.includes(sp.enemyId)) neighborEnemyIds.push(sp.enemyId);
+        }
+      }
+    }
+
+    const fallbackEnemyId = neighborEnemyIds[0] || (allEnemies[allEnemies.length - 1] && allEnemies[allEnemies.length - 1].id) || 'pirata_cabo';
+    content.missoes.slice(0, loc.tipo === 'cidade' ? 2 : 1).forEach((rawQ, idx) => {
+      const qid = slugId(`quest_${loc.id}_${idx + 1}`, `quest_${loc.id}_${idx + 1}`);
+      if (allQuests.some((q) => q.id === qid)) return;
+      const targetEnemyId = neighborEnemyIds[idx % Math.max(1, neighborEnemyIds.length)] || fallbackEnemyId;
+      const targetEnemy = allEnemies.find((e) => e.id === targetEnemyId);
+      allQuests.push({
+        id: qid,
+        nome: String(rawQ.nome || `Patrulha em ${loc.nome}`).slice(0, 52),
+        npcId: questGiverNpcId,
+        prereqQuestId: idx > 0 ? slugId(`quest_${loc.id}_1`, `quest_${loc.id}_1`) : null,
+        repeatable: idx > 0,
+        descricao: String(rawQ.descricao || `Ajude a proteger as rotas ao redor de ${loc.nome}.`),
+        objetivos: [
+          {
+            id: `kill_${targetEnemyId}`,
+            tipo: 'kill',
+            enemyId: targetEnemyId,
+            label: targetEnemy ? targetEnemy.nome : 'Ameaça regional',
+            required: targetEnemy && targetEnemy.isBoss ? 1 : 3 + (idx % 2)
+          }
+        ],
+        recompensas: {
+          xp: 70 + lv * 32 + idx * 40,
+          gold: 35 + lv * 18 + idx * 25,
+          reputation: { [repKey]: 10 + idx * 5 },
+          classLevel3Gear: false
+        },
+        dialogoOferta: String(rawQ.dialogoOferta || `Precisamos de sua ajuda em ${loc.nome}.`),
+        dialogoProgresso: String(rawQ.dialogoProgresso || `Continue sua missão nas terras de ${loc.reino}.`),
+        dialogoEntrega: String(rawQ.dialogoEntrega || `Excelente trabalho em nome de ${loc.nome}!`)
+      });
+    });
+    saveJson(questsPath, allQuests);
+  }
 
   // Mark active in world_atlas.json
   loc.status = 'ativo';
   saveJson(path.join(DATA_DIR, 'world_atlas.json'), atlas);
-  console.log(`  [3/3] ✓ Salvo data/maps/${loc.id}.json e marcado como ATIVO em data/world_atlas.json!`);
 
-  if (withSprites) {
-    console.log('  [Sprites] Disparando tools/gerar_assets.js para novos NPCs e inimigos...');
-    spawnSync(process.execPath, [path.join(__dirname, 'gerar_assets.js'), 'npcs'], { stdio: 'inherit' });
-    if (!safeZone) {
-      spawnSync(process.execPath, [path.join(__dirname, 'gerar_assets.js'), 'enemies'], { stdio: 'inherit' });
+  console.log(
+    `  ✓ [DADOS] ${loc.nome} (${loc.id}) | Interiores: ${createdInteriors.length} | Portais: ${mapJson.portals.length} | Inimigos: ${createdEnemyIds.length} | Itens: ${createdItemIds.length}`
+  );
+  return { generated: true, dataDone: true };
+}
+
+// ================= STATUS DO MUNDO (54 LOCAIS) =================
+function printWorldStatus(atlas, state, lockedMapIds) {
+  const locais = atlas.locais || [];
+  let totalData = 0;
+  let totalArt = 0;
+  let totalSprites = 0;
+
+  console.log('\n=====================================================================');
+  console.log('  STATUS DA FÁBRICA DE MUNDO — SOB O CÉU DE YGGDRASIL (6 REINOS)');
+  console.log('=====================================================================');
+
+  for (const reino of atlas.reinos || []) {
+    const rLocs = locais.filter((l) => l.reinoId === reino.id);
+    let rData = 0;
+    let rArt = 0;
+    let rSpr = 0;
+    for (const l of rLocs) {
+      const st = state.locations[l.id] || {};
+      if (st.dataDone) rData += 1;
+      if (st.mapArtDone) rArt += 1;
+      if (st.spritesDone) rSpr += 1;
     }
+    totalData += rData;
+    totalArt += rArt;
+    totalSprites += rSpr;
+    const padName = `${reino.nome} (${reino.id})`.padEnd(44, ' ');
+    console.log(`  ${padName} | Dados: ${rData}/${rLocs.length} | Mapas: ${rArt}/${rLocs.length} | Sprites: ${rSpr}/${rLocs.length}`);
   }
 
-  return { generated: true };
+  console.log('---------------------------------------------------------------------');
+  console.log(`  TOTAL (${locais.length} locais) | Dados: ${totalData}/${locais.length} | Mapas 2.5D: ${totalArt}/${locais.length} | Sprites: ${totalSprites}/${locais.length}`);
+  console.log(`  Mapas Protegidos (locked_maps.json): ${lockedMapIds.size}`);
+  console.log(`  Estado salvo em: data/world_gen_state.json`);
+  console.log('---------------------------------------------------------------------');
+
+  if (totalData < locais.length) {
+    console.log('  Próximo passo rápido (libera os 54 locais jogáveis com fallback de bioma):');
+    console.log('    node tools/gerar_mundo.js --only-data');
+  } else if (totalArt < locais.length || totalSprites < locais.length) {
+    console.log('  Próximo passo (pintura 2.5D + validação top-down + sprites, retomável):');
+    console.log('    node tools/gerar_mundo.js --only-art');
+  } else {
+    console.log('  ✓ Todos os 54 locais possuem dados, mapas 2.5D e sprites concluídos!');
+  }
+  console.log('=====================================================================\n');
 }
 
 function printUsage() {
   console.log(`
-Fábrica Automática de Cidades e Reinos — Sob o Céu de Yggdrasil
+Fábrica Completa de Mundo — Sob o Céu de Yggdrasil (54 Locais · 6 Reinos)
 Uso:
-  node tools/gerar_mundo.js <mapId> [--force] [--unlock-locked] [--dry-run] [--with-sprites]
-  node tools/gerar_mundo.js --reino "<Nome ou ID do Reino>" [--limit 3] [--force] [--unlock-locked] [--dry-run] [--with-sprites]
+  node tools/gerar_mundo.js --status
+  node tools/gerar_mundo.js --only-data [--reino <id_ou_nome>] [--force] [--no-ai] [--dry-run]
+  node tools/gerar_mundo.js --only-art  [--reino <id_ou_nome>] [--force] [--dry-run]
+  node tools/gerar_mundo.js --all       [--reino <id_ou_nome>] [--force] [--dry-run]
+  node tools/gerar_mundo.js <mapId>     [--only-data|--only-art|--all] [--force] [--unlock-locked] [--dry-run]
 
-Exemplos:
-  node tools/gerar_mundo.js estrada_da_falesia
-  node tools/gerar_mundo.js --reino "Costa de Valenmar" --limit 3
+Opções:
+  --status         Mostra progresso de dados, mapas e sprites nos 54 locais
+  --only-data      Gera mapas JSON, portais N/S/L/O, interiores, NPCs, lojas, missões, inimigos e itens
+  --only-art       Gera mapas 2.5D (FLUX + juiz de visão) e sprites PNG dos locais pendentes
+  --all            Executa dados + artes + sprites local por local
+  --reino <valor>  Filtra apenas os 9 locais do reino informado (ID ou nome)
+  --no-ai          No modo --only-data, usa geração determinística instantânea sem consumir cota IA
+  --force          Regera locais já existentes (exceto mapas travados em data/locked_maps.json)
+  --unlock-locked  Libera sobrescrita explícita de mapas travados
+  --dry-run        Simula sem escrever arquivos ou chamar APIs
 `);
+}
+
+function runSpritesBatch() {
+  for (const batch of ['npcs', 'enemies', 'items']) {
+    const res = spawnSync(process.execPath, [path.join(__dirname, 'gerar_assets.js'), batch], { stdio: 'inherit' });
+    if (res.status !== 0) {
+      const err = new Error(`Lote de sprites "${batch}" interrompido (código ${res.status}).`);
+      err.code = 'QUOTA_EXCEEDED';
+      throw err;
+    }
+  }
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  const showStatus = args.includes('--status');
+  const onlyData = args.includes('--only-data');
+  const onlyArt = args.includes('--only-art');
+  const runAll = args.includes('--all');
   const force = args.includes('--force');
   const unlockLocked = args.includes('--unlock-locked');
   const dryRun = args.includes('--dry-run');
-  const withSprites = args.includes('--with-sprites');
-  const lockedConfig = loadLockedMapsConfig();
-  const lockedMapIds = new Set(lockedConfig.lockedMaps || []);
+  const noAi = args.includes('--no-ai');
 
   const reinoIdx = args.indexOf('--reino');
   const reinoQuery = reinoIdx >= 0 ? String(args[reinoIdx + 1] || '').trim() : '';
   const limitIdx = args.indexOf('--limit');
-  const limit = limitIdx >= 0 ? Math.max(1, Number(args[limitIdx + 1]) || 3) : 3;
+  const limit = limitIdx >= 0 ? Math.max(1, Number(args[limitIdx + 1]) || 54) : 54;
 
-  const mapId = args.find((a, idx) => {
-    if (a.startsWith('--')) return false;
-    if (reinoIdx >= 0 && idx === reinoIdx + 1) return false;
-    if (limitIdx >= 0 && idx === limitIdx + 1) return false;
-    return true;
-  }) || '';
-
-  if (!mapId && !reinoQuery) {
-    printUsage();
-    process.exit(0);
-  }
+  const mapId =
+    args.find((a, idx) => {
+      if (a.startsWith('--')) return false;
+      if (reinoIdx >= 0 && idx === reinoIdx + 1) return false;
+      if (limitIdx >= 0 && idx === limitIdx + 1) return false;
+      return true;
+    }) || '';
 
   const atlas = loadJson(path.join(DATA_DIR, 'world_atlas.json'));
   const locais = atlas.locais || [];
   const atlasById = Object.fromEntries(locais.map((l) => [l.id, l]));
+  const lockedConfig = loadLockedMapsConfig();
+  const lockedMapIds = new Set(lockedConfig.lockedMaps || []);
+  const genState = loadGenState(atlas, lockedMapIds);
+
+  if (!dryRun) {
+    saveGenState(genState);
+  }
+
+  if (showStatus) {
+    printWorldStatus(atlas, genState, lockedMapIds);
+    return;
+  }
+
+  if (!onlyData && !onlyArt && !runAll && !reinoQuery && !mapId) {
+    printUsage();
+    return;
+  }
+
+  const doData = onlyData || runAll || (!onlyArt);
+  const doArt = onlyArt || runAll || (!onlyData && Boolean(mapId || reinoQuery));
 
   let targets = [];
   if (mapId) {
@@ -795,44 +1186,136 @@ async function main() {
       process.exit(1);
     }
     targets = [found];
-  } else {
+  } else if (reinoQuery) {
     const q = reinoQuery.toLowerCase();
     targets = locais
-      .filter((l) => (l.reino.toLowerCase().includes(q) || (l.reinoId && l.reinoId.toLowerCase().includes(q))) && (force || l.status !== 'ativo'))
+      .filter((l) => l.reino.toLowerCase().includes(q) || (l.reinoId && l.reinoId.toLowerCase().includes(q)))
       .slice(0, limit);
     if (targets.length === 0) {
-      console.log(`Nenhum local pendente encontrado para o reino "${reinoQuery}".`);
-      process.exit(0);
+      console.error(`[ERRO] Nenhum local encontrado para o reino "${reinoQuery}".`);
+      process.exit(1);
     }
+  } else {
+    targets = locais.slice(0, limit);
   }
 
   const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
   const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
-  if (!dryRun && (!accountId || !apiToken)) {
-    console.error('[ERRO] Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no arquivo .env.');
+
+  if (doArt && !dryRun && (!accountId || !apiToken)) {
+    console.error('[ERRO] Configure CLOUDFLARE_ACCOUNT_ID e CLOUDFLARE_API_TOKEN no .env para gerar artes.');
     process.exit(1);
   }
 
-  for (let i = 0; i < targets.length; i += 1) {
-    await processLocation(targets[i], atlas, atlasById, {
-      accountId,
-      apiToken,
-      force,
-      unlockLocked,
-      dryRun,
-      withSprites,
-      lockedConfig,
-      lockedMapIds
-    });
-    if (!dryRun && i < targets.length - 1) {
-      await sleep(REQUEST_DELAY_MS);
+  let completedInRun = 0;
+  const resumeCmd = onlyArt
+    ? `node tools/gerar_mundo.js --only-art${reinoQuery ? ` --reino "${reinoQuery}"` : ''}`
+    : onlyData
+      ? `node tools/gerar_mundo.js --only-data${reinoQuery ? ` --reino "${reinoQuery}"` : ''}`
+      : `node tools/gerar_mundo.js --all${reinoQuery ? ` --reino "${reinoQuery}"` : ''}`;
+
+  console.log(
+    `\n=== Fábrica de Mundo Yggdrasil | Alvos: ${targets.length} | Dados=${doData} | Artes=${doArt}${dryRun ? ' [DRY-RUN]' : ''} ===\n`
+  );
+
+  try {
+    // 2-pass order in --only-data: non-safe maps first so cities/villages can link quests to neighbor enemies!
+    const orderedTargets =
+      doData && !doArt
+        ? [...targets.filter((l) => l.tipo !== 'cidade' && l.tipo !== 'vila'), ...targets.filter((l) => l.tipo === 'cidade' || l.tipo === 'vila')]
+        : targets;
+
+    for (let i = 0; i < orderedTargets.length; i += 1) {
+      const loc = orderedTargets[i];
+      const st = genState.locations[loc.id] || { dataDone: false, mapArtDone: false, spritesDone: false, lastError: null };
+
+      if (doData) {
+        const res = await generateLocationData(loc, atlas, atlasById, {
+          accountId,
+          apiToken,
+          force,
+          unlockLocked,
+          dryRun,
+          noAi,
+          lockedConfig,
+          lockedMapIds
+        });
+        if (res.dataDone) {
+          st.dataDone = true;
+          st.lastError = null;
+          genState.locations[loc.id] = st;
+          if (!dryRun) saveGenState(genState);
+        }
+      }
+
+      if (doArt) {
+        if (lockedMapIds.has(loc.id) && !unlockLocked) {
+          console.log(`[BLOQUEADO ARTE] ${loc.nome} (${loc.id}) protegido em data/locked_maps.json.`);
+          st.mapArtDone = true;
+        } else if (st.mapArtDone && !force && mapArtExistsOnDisk(loc.id)) {
+          console.log(`[ARTE OK] ${loc.nome} (${loc.id}) já possui imagem em public/assets/maps/.`);
+        } else if (dryRun) {
+          console.log(`  [DRY-RUN ARTE] Pintaria public/assets/maps/${loc.id}.jpg + validaria via ${VISION_MODEL}`);
+        } else {
+          console.log(`[${i + 1}/${orderedTargets.length}] Pintando mapa 2.5D de ${loc.nome} (${loc.id})...`);
+          const savedPath = await generateMapImage(loc, accountId, apiToken);
+          if (savedPath) {
+            st.mapArtDone = true;
+            st.lastError = null;
+            console.log(`  ✓ Mapa salvo em public/assets/maps/${loc.id}.jpg`);
+          } else {
+            st.lastError = 'Rejeitado pelo juiz de perspectiva (3 tentativas).';
+          }
+          genState.locations[loc.id] = st;
+          saveGenState(genState);
+          await sleep(REQUEST_DELAY_MS);
+        }
+      }
+
+      completedInRun += 1;
     }
+
+    if (doArt && !dryRun) {
+      console.log('\n=== Disparando geração de sprites PNG transparentes (NPCs, inimigos e itens novos)... ===');
+      runSpritesBatch();
+      const refreshed = loadGenState(atlas, lockedMapIds);
+      saveGenState(refreshed);
+    }
+  } catch (err) {
+    if (!dryRun) saveGenState(genState);
+    if (isQuotaError(err)) {
+      const doneData = Object.values(genState.locations).filter((x) => x.dataDone).length;
+      const doneArt = Object.values(genState.locations).filter((x) => x.mapArtDone).length;
+      console.error('\n=====================================================================');
+      console.error('  [LIMITE DE COTA CLOUDFLARE ATINGIDO — PROGRESSO SALVO COM SEGURANÇA]');
+      console.error(`  Motivo: ${err.message}`);
+      console.error(`  Concluídos até agora: Dados ${doneData}/${locais.length} | Mapas 2.5D ${doneArt}/${locais.length}`);
+      console.error('  Nenhum JSON foi corrompido. Quando a cota renovar, continue com:');
+      console.error(`    ${resumeCmd}`);
+      console.error('=====================================================================\n');
+      process.exit(0);
+    }
+    throw err;
   }
 
-  console.log('\n=== Fábrica de Mundo concluída! Reinicie o servidor para carregar os novos mapas. ===\n');
+  console.log(`\n=== Fábrica de Mundo finalizada (${completedInRun} locais processados)! ===`);
+  if (!dryRun) {
+    const finalState = loadGenState(atlas, lockedMapIds);
+    saveGenState(finalState);
+    printWorldStatus(atlas, finalState, lockedMapIds);
+  }
 }
 
-main().catch((err) => {
-  console.error('[ERRO FATAL]', err.message);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error('[ERRO FATAL]', err.message);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  sanitizeLore,
+  buildDeterministicContent,
+  buildDirectionalPortals,
+  loadGenState
+};

@@ -16,11 +16,11 @@
     "capitania": "/assets/maps/capitania_valenmar.jpeg"
   },
   "realmAmbientTints": {
-    "costa_de_valenmar": { "color": "#f59e0b", "alpha": 0.04, "label": "Brisa Costeira Quente" },
+    "costa_valenmar": { "color": "#f59e0b", "alpha": 0.05, "label": "Brisa Costeira Quente" },
     "terras_altas_khar_yggdras": { "color": "#d97706", "alpha": 0.09, "label": "Brasa da Montanha" },
-    "bosques_de_sylvanor": { "color": "#22c55e", "alpha": 0.08, "label": "Luz Esmeralda Florestal" },
-    "dunas_de_solis": { "color": "#facc15", "alpha": 0.10, "label": "Calor Dourado das Dunas" },
-    "marchetaria_das_mares": { "color": "#06b6d4", "alpha": 0.08, "label": "Bruma Turquesa Marinha" },
-    "picos_coroa_gelida": { "color": "#60a5fa", "alpha": 0.11, "label": "Frio Ártico do Norte" }
+    "bosques_aethel_sylva": { "color": "#22c55e", "alpha": 0.08, "label": "Luz Esmeralda Florestal" },
+    "planaltos_sol_drakkar": { "color": "#eab308", "alpha": 0.10, "label": "Calor Dourado dos Planaltos" },
+    "arquipelago_das_mares": { "color": "#06b6d4", "alpha": 0.08, "label": "Bruma Turquesa Marinha" },
+    "picos_vael_korr": { "color": "#60a5fa", "alpha": 0.11, "label": "Frio Ártico dos Picos" }
   }
 }

@@ -67,6 +67,30 @@ class MapsManager {
     if (!this.maps.has(DEFAULT_MAP_ID)) {
       throw new Error(`Mapa padrão '${DEFAULT_MAP_ID}' não foi encontrado em ${MAPS_DIR}`);
     }
+
+    this.validatePortals();
+  }
+
+  validatePortals() {
+    let totalPortals = 0;
+    let missingCount = 0;
+    for (const map of this.maps.values()) {
+      for (const portal of map.portals || []) {
+        totalPortals += 1;
+        if (!portal.targetMapId || !this.maps.has(portal.targetMapId)) {
+          missingCount += 1;
+          console.warn(
+            `[MapsManager] AVISO: Portal "${portal.id || portal.label}" em "${map.id}" aponta para mapa ausente "${portal.targetMapId}".`
+          );
+        }
+      }
+    }
+    if (missingCount === 0) {
+      console.log(`[MapsManager] ✓ ${this.maps.size} mapas carregados e ${totalPortals} portais validados sem destinos quebrados.`);
+    } else {
+      console.warn(`[MapsManager] ! ${this.maps.size} mapas carregados com ${missingCount} destino(s) de portal ausente(s).`);
+    }
+    return { mapsCount: this.maps.size, totalPortals, missingCount };
   }
 
   getDefaultMapId() {

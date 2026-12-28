@@ -131,6 +131,26 @@ export class GameRenderer {
     return entry.loaded && !entry.failed ? entry.img : null;
   }
 
+  getBiomePalette(map) {
+    const key = `${map.reinoId || ''} ${map.bioma || ''} ${map.theme || ''}`.toLowerCase();
+    if (/neve|gel|glaciar|aurora|vael_korr|nuvens|observatorio/.test(key)) {
+      return { base: '#cbd5e1', alt: '#94a3b8', road: '#64748b', accent: '#38bdf8', rock: '#475569', water: '#1d4ed8' };
+    }
+    if (/deserto|dunas|oasis|sol_drakkar|arenito|vulcan|sol/.test(key)) {
+      return { base: '#c29b59', alt: '#a67c3d', road: '#8c6230', accent: '#f59e0b', rock: '#78350f', water: '#0e7490' };
+    }
+    if (/floresta|bosque|aethel_sylva|clareira|pantano|arborea|musgo/.test(key)) {
+      return { base: '#2e5e36', alt: '#1f4526', road: '#6d583c', accent: '#4ade80', rock: '#3f5243', water: '#0f766e' };
+    }
+    if (/montanha|khar_yggdras|pedra|mina|forja|granito|rochoso|subterranea/.test(key)) {
+      return { base: '#57534e', alt: '#44403c', road: '#78716c', accent: '#f97316', rock: '#292524', water: '#1e3a5f' };
+    }
+    if (/arquipelago|ilha|coral|mare|corsario|palafitas|naufragios|praia/.test(key)) {
+      return { base: '#b59e6b', alt: '#9c8554', road: '#7c6642', accent: '#22d3ee', rock: '#57534e', water: '#0c4a6e' };
+    }
+    return { base: '#3d703b', alt: '#2e592d', road: '#8c7453', accent: '#38bdf8', rock: '#475569', water: '#12567c' };
+  }
+
   getFallbackTerrainCanvas(map) {
     if (this.terrainCache.has(map.id)) {
       return this.terrainCache.get(map.id);
@@ -139,13 +159,76 @@ export class GameRenderer {
     off.width = map.width;
     off.height = map.height;
     const c = off.getContext('2d');
+    const pal = this.getBiomePalette(map);
 
-    const isCabo = map.theme === 'naufragios';
-    const seaY = (map.terrain && map.terrain.seaStartY) || Math.round(map.height * 0.72);
-    c.fillStyle = isCabo ? '#a8966d' : '#3d703b';
-    c.fillRect(0, 0, map.width, seaY);
-    c.fillStyle = isCabo ? '#0b3552' : '#12567c';
-    c.fillRect(0, seaY, map.width, map.height - seaY);
+    // Base painterly gradient
+    const bgGrad = c.createRadialGradient(map.width * 0.5, map.height * 0.45, 90, map.width * 0.5, map.height * 0.5, map.width * 0.72);
+    bgGrad.addColorStop(0, pal.base);
+    bgGrad.addColorStop(1, pal.alt);
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, map.width, map.height);
+
+    // Deterministic seeded organic terrain patches
+    let seed = 1337;
+    for (let i = 0; i < map.id.length; i += 1) seed = (seed * 31 + map.id.charCodeAt(i)) >>> 0;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    for (let i = 0; i < 42; i += 1) {
+      c.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+      c.beginPath();
+      c.ellipse(rand() * map.width, rand() * map.height, 45 + rand() * 95, 24 + rand() * 55, rand() * Math.PI, 0, Math.PI * 2);
+      c.fill();
+    }
+
+    // Water zones backdrop
+    for (const wz of map.waterZones || []) {
+      c.fillStyle = pal.water;
+      if (wz.type === 'fountain') {
+        c.beginPath();
+        c.ellipse(wz.x + wz.w / 2, wz.y + wz.h / 2, wz.w / 2, wz.h / 2, 0, 0, Math.PI * 2);
+        c.fill();
+      } else {
+        c.fillRect(wz.x, wz.y, wz.w, wz.h);
+      }
+    }
+
+    // Painterly roads from central plaza to every portal
+    const cx = map.width / 2;
+    const cy = map.height / 2;
+    c.strokeStyle = pal.road;
+    c.lineCap = 'round';
+    c.lineWidth = 76;
+    for (const p of map.portals || []) {
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.lineTo(p.x + p.w / 2, p.y + p.h / 2);
+      c.stroke();
+    }
+    c.fillStyle = pal.road;
+    c.beginPath();
+    c.ellipse(cx, cy, 130, 86, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Decorative rocks/trees around corners (keeping center and paths clear)
+    for (let i = 0; i < 24; i += 1) {
+      const rx = rand() * map.width;
+      const ry = rand() * map.height;
+      if (Math.hypot(rx - cx, ry - cy) < 230) continue;
+      c.fillStyle = 'rgba(0,0,0,0.22)';
+      c.beginPath();
+      c.ellipse(rx + 4, ry + 8, 22, 12, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = i % 3 === 0 ? pal.rock : pal.alt;
+      c.beginPath();
+      c.arc(rx, ry, 14 + rand() * 12, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      c.lineWidth = 2;
+      c.stroke();
+    }
 
     for (const pier of map.piers || []) {
       c.fillStyle = '#8b5e34';

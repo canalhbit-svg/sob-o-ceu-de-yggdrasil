@@ -1,0 +1,329 @@
+{
+  "updatedAt": "2026-12-28T13:30:02.664Z",
+  "locations": {
+    "porto_valenmar": {
+      "dataDone": true,
+      "mapArtDone": true,
+      "spritesDone": true,
+      "lastError": null
+    },
+    "cabo_dos_naufragios": {
+      "dataDone": true,
+      "mapArtDone": true,
+      "spritesDone": true,
+      "lastError": null
+    },
+    "estrada_da_falesia": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "vila_brisa_sal": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "enseada_neblina": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "farol_quebrado": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ruinas_submersas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "gruta_mare_alta": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "forte_ancora_velha": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "estrada_das_pedras": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "posto_pedra_fria": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "passo_forja_antiga": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "khar_yggdras_capital": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "minas_profundas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ponte_do_abismo": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "bastiao_de_granito": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "forjas_profundas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "portal_selado_montanha": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "trilha_esmeralda": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "vila_folha_prata": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "bosque_sussurrante": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "cidadela_das_copas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "clareira_lunar": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "biblioteca_antiga": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "pantano_das_raizes": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ruina_arcana_sylva": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "coracao_da_seiva": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "estepes_douradas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "oasis_comercial": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "bazar_das_especiarias": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "acampamento_miragem": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "cidadela_de_marmore": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "arena_do_sol": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "canion_vulcanico": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ruinas_do_relogio": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "templo_soterrado": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "docas_de_travessia": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ilha_livre": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "vila_palafitas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "atol_de_coral": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "porto_velas_negras": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "recife_tempestuoso": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "gruta_perola_azul": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "farol_do_mar_alto": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "fortaleza_maritima": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "passo_nevado": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "aldeia_fogo_branco": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "pontes_suspensas": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "bastilha_dos_ventos": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "glaciar_partido": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "caverna_aurora": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "ponte_das_nuvens": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "observatorio_celeste": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    },
+    "santuario_das_nuvens": {
+      "dataDone": false,
+      "mapArtDone": false,
+      "spritesDone": false,
+      "lastError": null
+    }
+  }
+}
