@@ -4,13 +4,44 @@ const fs = require('fs');
 const path = require('path');
 
 const MAPS_DIR = path.join(__dirname, '..', 'data', 'maps');
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const DEFAULT_MAP_ID = 'porto_valenmar';
 const STARTER_MAP_ID = 'taberna_ancora_dourada';
 
 class MapsManager {
   constructor() {
     this.maps = new Map();
+    this.bootVersion = Math.floor(Date.now() / 1000);
     this.loadMaps();
+  }
+
+  withCacheVersion(bgUrl) {
+    if (!bgUrl || typeof bgUrl !== 'string') return { url: bgUrl, version: this.bootVersion };
+    let cleanUrl = bgUrl.split('?')[0];
+    let version = this.bootVersion;
+    if (cleanUrl.startsWith('/')) {
+      const rel = cleanUrl.replace(/^\/+/, '');
+      let diskPath = path.join(PUBLIC_DIR, rel);
+      if (!fs.existsSync(diskPath)) {
+        const parsed = path.parse(rel);
+        for (const ext of ['.jpeg', '.jpg', '.png', '.webp']) {
+          const altRel = path.posix.join(parsed.dir.replace(/\\/g, '/'), `${parsed.name}${ext}`);
+          const altDisk = path.join(PUBLIC_DIR, altRel);
+          if (fs.existsSync(altDisk)) {
+            diskPath = altDisk;
+            cleanUrl = `/${altRel}`;
+            break;
+          }
+        }
+      }
+      try {
+        const stat = fs.statSync(diskPath);
+        version = Math.floor(stat.mtimeMs);
+      } catch {
+        version = this.bootVersion;
+      }
+    }
+    return { url: `${cleanUrl}?v=${version}`, version };
   }
 
   loadMaps() {
@@ -24,6 +55,11 @@ class MapsManager {
       const mapData = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
       if (!mapData.id) {
         mapData.id = path.basename(file, '.json');
+      }
+      if (mapData.backgroundImage) {
+        const versioned = this.withCacheVersion(mapData.backgroundImage);
+        mapData.backgroundImage = versioned.url;
+        mapData.bgVersion = versioned.version;
       }
       this.maps.set(mapData.id, mapData);
     }

@@ -13,8 +13,21 @@ const PUBLIC_MAPS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'maps');
 
 const FLUX_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const LLAMA_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+const MAX_PERSPECTIVE_ATTEMPTS = 3;
 const REQUEST_DELAY_MS = 1800;
 const FORBIDDEN_LORE_RE = /\b(drag[aã]o|drag[oõ]es|dragons?)\b/gi;
+
+const PERSPECTIVE_JUDGE_PROMPT =
+  "Is this image strictly a top-down bird's-eye RPG map looking down at the ground/floor, with NO first-person eye-level wall perspective and NO horizon/sky? Reply ONLY with YES or NO.";
+
+const INTERIOR_TEMPLATE_DEFS = [
+  { key: 'taberna', suffix: 'taberna', titlePrefix: 'Taberna de', sourceJson: 'taberna_ancora_dourada.json', door: { x: 250, y: 260, w: 66, h: 42 } },
+  { key: 'forja', suffix: 'forja', titlePrefix: 'Forja de', sourceJson: 'forja_valenmar.json', door: { x: 460, y: 260, w: 66, h: 42 } },
+  { key: 'emporio', suffix: 'emporio', titlePrefix: 'Empório de', sourceJson: 'emporio_lyra.json', door: { x: 1040, y: 260, w: 66, h: 42 } },
+  { key: 'guilda', suffix: 'guilda', titlePrefix: 'Guilda de', sourceJson: 'guilda_valenmar.json', door: { x: 1240, y: 260, w: 66, h: 42 }, cityOnly: true },
+  { key: 'capitania', suffix: 'capitania', titlePrefix: 'Salão de', sourceJson: 'capitania_valenmar.json', door: { x: 760, y: 215, w: 72, h: 42 }, cityOnly: true }
+];
 
 const MAP_STYLE =
   'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
@@ -36,6 +49,14 @@ function loadJson(filePath) {
 
 function saveJson(filePath, data) {
   fs.writeFileSync(filePath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+}
+
+function loadLockedMapsConfig() {
+  const lockedPath = path.join(DATA_DIR, 'locked_maps.json');
+  if (!fs.existsSync(lockedPath)) {
+    return { lockedMaps: [], approvedInteriorTemplates: {}, realmAmbientTints: {} };
+  }
+  return loadJson(lockedPath);
 }
 
 function sanitizeLoreText(val) {
@@ -63,50 +84,237 @@ function slugId(raw, fallback) {
   return s || fallback;
 }
 
-async function generateMapImage(loc, accountId, apiToken) {
-  const biomeEn = String(loc.bioma || loc.tipo || 'coastal_road').replace(/_/g, ' ');
-  const prompt = sanitizeLoreText(
-    `fantasy RPG ${loc.tipo} region "${loc.nome}" in ${loc.reino}, ${biomeEn} landscape, scenic landmarks and clear open paths crossing west and east, ${MAP_STYLE}`
-  );
-
-  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${FLUX_MODEL}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiToken}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ prompt, steps: 5 })
-  });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`Flux (${res.status}): ${body.slice(0, 220)}`);
+async function judgeTopDownPerspective(imageBuffer, accountId, apiToken) {
+  let checkBuf = imageBuffer;
+  if (sharpLib) {
+    try {
+      checkBuf = await sharpLib(imageBuffer)
+        .resize(768, 432, { fit: 'cover' })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+    } catch {
+      checkBuf = imageBuffer;
+    }
   }
 
-  const contentType = (res.headers.get('content-type') || '').toLowerCase();
-  let rawBuf;
-  if (contentType.includes('application/json')) {
-    const json = await res.json();
-    if (!json.result || !json.result.image) throw new Error('Resposta Flux sem imagem.');
-    rawBuf = Buffer.from(json.result.image, 'base64');
-  } else {
-    rawBuf = Buffer.from(await res.arrayBuffer());
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${VISION_MODEL}`;
+  const dataUri = `data:image/jpeg;base64,${checkBuf.toString('base64')}`;
+
+  const tryCall = async (payload) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '');
+      const err = new Error(`Vision (${res.status}): ${txt.slice(0, 180)}`);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
+  };
+
+  let json;
+  try {
+    json = await tryCall({
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: PERSPECTIVE_JUDGE_PROMPT },
+            { type: 'image_url', image_url: { url: dataUri } }
+          ]
+        }
+      ],
+      max_tokens: 16
+    });
+  } catch (err) {
+    if (err.status === 400) {
+      // Fallback to Cloudflare legacy byte-array vision input schema
+      json = await tryCall({
+        prompt: PERSPECTIVE_JUDGE_PROMPT,
+        image: Array.from(checkBuf),
+        max_tokens: 16
+      });
+    } else {
+      throw err;
+    }
+  }
+
+  const rawAnswer = String(
+    (json && json.result && (json.result.response || json.result.text)) ||
+    (json && json.result && json.result.choices && json.result.choices[0] && json.result.choices[0].message && json.result.choices[0].message.content) ||
+    ''
+  ).trim();
+  const normalized = rawAnswer.replace(/^[^A-Za-z]+/, '').toUpperCase();
+  return {
+    approved: normalized.startsWith('YES'),
+    rawAnswer
+  };
+}
+
+async function generateMapImage(loc, accountId, apiToken) {
+  const biomeEn = String(loc.bioma || loc.tipo || 'coastal_road').replace(/_/g, ' ');
+  const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${FLUX_MODEL}`;
+  let finalRawBuf = null;
+  let visionUnavailable = false;
+
+  for (let attempt = 1; attempt <= MAX_PERSPECTIVE_ATTEMPTS; attempt += 1) {
+    const extraEnforcement = attempt > 1
+      ? ', strictly 90-degree vertical aerial camera straight down at the floor, zero horizon, zero sky, tabletop battlemap view'
+      : '';
+    const prompt = sanitizeLoreText(
+      `fantasy RPG ${loc.tipo} region "${loc.nome}" in ${loc.reino}, ${biomeEn} landscape, scenic landmarks and clear open paths crossing west and east, ${MAP_STYLE}${extraEnforcement}`
+    );
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ prompt, steps: 5 })
+    });
+
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new Error(`Flux (${res.status}): ${body.slice(0, 220)}`);
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    let rawBuf;
+    if (contentType.includes('application/json')) {
+      const json = await res.json();
+      if (!json.result || !json.result.image) throw new Error('Resposta Flux sem imagem.');
+      rawBuf = Buffer.from(json.result.image, 'base64');
+    } else {
+      rawBuf = Buffer.from(await res.arrayBuffer());
+    }
+
+    // Automatic top-down perspective validation with Llama 3.2 11B Vision
+    try {
+      const verdict = await judgeTopDownPerspective(rawBuf, accountId, apiToken);
+      if (verdict.approved) {
+        console.log(`  ✓ [Juiz de Perspectiva] Tentativa ${attempt}/${MAX_PERSPECTIVE_ATTEMPTS} APROVADA ("${verdict.rawAnswer}")`);
+        finalRawBuf = rawBuf;
+        break;
+      }
+      console.warn(
+        `  ! [Juiz de Perspectiva] Tentativa ${attempt}/${MAX_PERSPECTIVE_ATTEMPTS} REJEITADA ("${verdict.rawAnswer || 'vazio'}") — descartando imagem.`
+      );
+    } catch (visionErr) {
+      visionUnavailable = true;
+      console.warn(
+        `  ! [AVISO Juiz de Perspectiva] API de visão (${VISION_MODEL}) não respondeu (${visionErr.message}). Salvando imagem gerada para revisão manual.`
+      );
+      finalRawBuf = rawBuf;
+      break;
+    }
+
+    if (attempt < MAX_PERSPECTIVE_ATTEMPTS) {
+      await sleep(REQUEST_DELAY_MS);
+    }
+  }
+
+  if (!finalRawBuf) {
+    console.warn(
+      `  ! [AVISO Juiz de Perspectiva] Todas as ${MAX_PERSPECTIVE_ATTEMPTS} tentativas para "${loc.id}" foram rejeitadas como fora da perspectiva top-down. Nenhuma imagem foi salva.`
+    );
+    return null;
   }
 
   fs.mkdirSync(PUBLIC_MAPS_DIR, { recursive: true });
   const outFile = path.join(PUBLIC_MAPS_DIR, `${loc.id}.jpg`);
 
   if (sharpLib) {
-    const jpgBuf = await sharpLib(rawBuf)
+    const jpgBuf = await sharpLib(finalRawBuf)
       .resize(1600, 900, { fit: 'cover' })
       .jpeg({ quality: 90 })
       .toBuffer();
     fs.writeFileSync(outFile, jpgBuf);
   } else {
-    fs.writeFileSync(outFile, rawBuf);
+    fs.writeFileSync(outFile, finalRawBuf);
   }
-  return outFile;
+  return { outFile, visionUnavailable };
+}
+
+function attachTemplateInteriorsForSettlement(cityMapJson, loc, lockedConfig, lockedMapIds, unlockLocked) {
+  if (loc.tipo !== 'cidade' && loc.tipo !== 'vila') return [];
+  const templates = lockedConfig.approvedInteriorTemplates || {};
+  const tints = lockedConfig.realmAmbientTints || {};
+  const realmTint = tints[loc.reinoId] || { color: '#f59e0b', alpha: 0.06, label: 'Luz Interna' };
+  const createdInteriors = [];
+
+  for (const def of INTERIOR_TEMPLATE_DEFS) {
+    if (def.cityOnly && loc.tipo !== 'cidade') continue;
+    const interiorId = `${loc.id}_${def.suffix}`;
+    if (lockedMapIds.has(interiorId) && !unlockLocked) continue;
+
+    const templateBg = templates[def.key] || `/assets/maps/${def.sourceJson.replace(/\.json$/, '.jpg')}`;
+    const sourcePath = path.join(MAPS_DATA_DIR, def.sourceJson);
+    const baseTemplate = fs.existsSync(sourcePath) ? loadJson(sourcePath) : null;
+
+    const interiorJson = {
+      id: interiorId,
+      nome: `${def.titlePrefix} ${loc.nome}`,
+      subtitulo: `${loc.nome} · ${loc.reino}`,
+      reino: loc.reino,
+      theme: def.key,
+      safeZone: true,
+      isInterior: true,
+      width: 1600,
+      height: 900,
+      backgroundImage: templateBg,
+      ambientTint: { color: realmTint.color, alpha: realmTint.alpha },
+      spawn: baseTemplate && baseTemplate.spawn ? { ...baseTemplate.spawn } : { x: 800, y: 620 },
+      colliders: baseTemplate && Array.isArray(baseTemplate.colliders) ? baseTemplate.colliders : [],
+      spawns: [],
+      portals: [
+        {
+          id: `porta_saida_${interiorId}`,
+          type: 'door',
+          label: `Sair para ${loc.nome}`,
+          x: 740,
+          y: 830,
+          w: 120,
+          h: 60,
+          targetMapId: loc.id,
+          targetX: def.door.x + Math.round(def.door.w / 2),
+          targetY: def.door.y + def.door.h + 38,
+          color: '#facc15'
+        }
+      ],
+      decoracoes: baseTemplate && baseTemplate.decoracoes ? baseTemplate.decoracoes : {},
+      waterZones: [],
+      animatedProps: []
+    };
+
+    saveJson(path.join(MAPS_DATA_DIR, `${interiorId}.json`), interiorJson);
+    createdInteriors.push(interiorId);
+
+    cityMapJson.portals = cityMapJson.portals || [];
+    if (!cityMapJson.portals.some((p) => p.targetMapId === interiorId)) {
+      cityMapJson.portals.push({
+        id: `porta_${interiorId}`,
+        type: 'door',
+        label: interiorJson.nome,
+        x: def.door.x,
+        y: def.door.y,
+        w: def.door.w,
+        h: def.door.h,
+        targetMapId: interiorId,
+        targetX: interiorJson.spawn.x,
+        targetY: interiorJson.spawn.y,
+        color: '#facc15'
+      });
+    }
+  }
+
+  return createdInteriors;
 }
 
 async function generateRegionContentWithLlama(loc, safeZone, accountId, apiToken) {
@@ -319,10 +527,15 @@ function wireBidirectionalPortals(newMapData, loc, atlasById) {
 }
 
 async function processLocation(loc, atlas, atlasById, options) {
-  const { accountId, apiToken, force, dryRun, withSprites } = options;
+  const { accountId, apiToken, force, unlockLocked, dryRun, withSprites, lockedConfig, lockedMapIds } = options;
   const mapJsonPath = path.join(MAPS_DATA_DIR, `${loc.id}.json`);
   const mapImgPath = path.join(PUBLIC_MAPS_DIR, `${loc.id}.jpg`);
   const safeZone = loc.tipo === 'cidade' || loc.tipo === 'vila';
+
+  if (lockedMapIds.has(loc.id) && !unlockLocked) {
+    console.log(`[BLOQUEADO] ${loc.nome} (${loc.id}) está protegido em data/locked_maps.json — mesmo com --force não será sobrescrito (use --unlock-locked para liberar).`);
+    return { blocked: true };
+  }
 
   if (fs.existsSync(mapJsonPath) && !force) {
     console.log(`[PULADO] ${loc.nome} (${loc.id}) já possui mapa em data/maps/${loc.id}.json (use --force para regerar).`);
@@ -332,17 +545,23 @@ async function processLocation(loc, atlas, atlasById, options) {
   console.log(`\n=== Gerando Local: ${loc.nome} (${loc.id}) | Reino: ${loc.reino} | Nv. ${loc.nivelRecomendado} ===`);
 
   if (dryRun) {
-    console.log(`  [DRY-RUN] Geraria imagem 16:9 -> public/assets/maps/${loc.id}.jpg`);
+    console.log(`  [DRY-RUN] Geraria imagem 16:9 -> public/assets/maps/${loc.id}.jpg (validada pelo Juiz ${VISION_MODEL}, máx ${MAX_PERSPECTIVE_ATTEMPTS} tentativas)`);
     console.log(`  [DRY-RUN] Geraria textos/NPCs/missão/inimigos via ${LLAMA_MODEL}`);
+    if (safeZone) {
+      const tint = (lockedConfig.realmAmbientTints && lockedConfig.realmAmbientTints[loc.reinoId]) || { color: '#f59e0b', alpha: 0.06 };
+      console.log(`  [DRY-RUN] Reutilizaria templates de interiores aprovados de data/locked_maps.json com ambientTint ${tint.color} (alpha ${tint.alpha})`);
+    }
     console.log(`  [DRY-RUN] Salvaria data/maps/${loc.id}.json (safeZone=${safeZone}) e conectaria conexões: ${(loc.conexoes || []).join(', ')}`);
     return { dryRun: true };
   }
 
-  // 1. Generate 2.5D hand-painted map JPG (if missing or --force)
+  // 1. Generate 2.5D hand-painted map JPG (if missing or --force) with automatic Vision perspective judge
   if (!fs.existsSync(mapImgPath) || force) {
-    console.log(`  [1/3] Pintando mapa 2.5D via ${FLUX_MODEL}...`);
-    await generateMapImage(loc, accountId, apiToken);
-    console.log(`  ✓ Mapa salvo em public/assets/maps/${loc.id}.jpg`);
+    console.log(`  [1/3] Pintando mapa 2.5D via ${FLUX_MODEL} + validando perspectiva via ${VISION_MODEL}...`);
+    const imgRes = await generateMapImage(loc, accountId, apiToken);
+    if (imgRes) {
+      console.log(`  ✓ Mapa salvo em public/assets/maps/${loc.id}.jpg`);
+    }
     await sleep(REQUEST_DELAY_MS);
   } else {
     console.log(`  [1/3] Imagem public/assets/maps/${loc.id}.jpg já existe, reutilizando.`);
@@ -501,6 +720,11 @@ async function processLocation(loc, atlas, atlasById, options) {
     animatedProps: []
   };
 
+  const createdInteriors = attachTemplateInteriorsForSettlement(mapJson, loc, lockedConfig, lockedMapIds, unlockLocked);
+  if (createdInteriors.length > 0) {
+    console.log(`  ✓ Interiores criados a partir dos templates aprovados (com ambientTint): ${createdInteriors.join(', ')}`);
+  }
+
   wireBidirectionalPortals(mapJson, loc, atlasById);
   saveJson(mapJsonPath, mapJson);
 
@@ -524,8 +748,8 @@ function printUsage() {
   console.log(`
 Fábrica Automática de Cidades e Reinos — Sob o Céu de Yggdrasil
 Uso:
-  node tools/gerar_mundo.js <mapId> [--force] [--dry-run] [--with-sprites]
-  node tools/gerar_mundo.js --reino "<Nome ou ID do Reino>" [--limit 3] [--force] [--dry-run] [--with-sprites]
+  node tools/gerar_mundo.js <mapId> [--force] [--unlock-locked] [--dry-run] [--with-sprites]
+  node tools/gerar_mundo.js --reino "<Nome ou ID do Reino>" [--limit 3] [--force] [--unlock-locked] [--dry-run] [--with-sprites]
 
 Exemplos:
   node tools/gerar_mundo.js estrada_da_falesia
@@ -536,15 +760,23 @@ Exemplos:
 async function main() {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
+  const unlockLocked = args.includes('--unlock-locked');
   const dryRun = args.includes('--dry-run');
   const withSprites = args.includes('--with-sprites');
+  const lockedConfig = loadLockedMapsConfig();
+  const lockedMapIds = new Set(lockedConfig.lockedMaps || []);
 
   const reinoIdx = args.indexOf('--reino');
   const reinoQuery = reinoIdx >= 0 ? String(args[reinoIdx + 1] || '').trim() : '';
   const limitIdx = args.indexOf('--limit');
   const limit = limitIdx >= 0 ? Math.max(1, Number(args[limitIdx + 1]) || 3) : 3;
 
-  const mapId = args.find((a, idx) => !a.startsWith('--') && idx !== reinoIdx + 1 && idx !== limitIdx + 1) || '';
+  const mapId = args.find((a, idx) => {
+    if (a.startsWith('--')) return false;
+    if (reinoIdx >= 0 && idx === reinoIdx + 1) return false;
+    if (limitIdx >= 0 && idx === limitIdx + 1) return false;
+    return true;
+  }) || '';
 
   if (!mapId && !reinoQuery) {
     printUsage();
@@ -582,7 +814,16 @@ async function main() {
   }
 
   for (let i = 0; i < targets.length; i += 1) {
-    await processLocation(targets[i], atlas, atlasById, { accountId, apiToken, force, dryRun, withSprites });
+    await processLocation(targets[i], atlas, atlasById, {
+      accountId,
+      apiToken,
+      force,
+      unlockLocked,
+      dryRun,
+      withSprites,
+      lockedConfig,
+      lockedMapIds
+    });
     if (!dryRun && i < targets.length - 1) {
       await sleep(REQUEST_DELAY_MS);
     }

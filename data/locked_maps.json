@@ -9,11 +9,11 @@
     "capitania_valenmar"
   ],
   "approvedInteriorTemplates": {
-    "taberna": "/assets/maps/taberna_ancora_dourada.jpg",
-    "forja": "/assets/maps/forja_valenmar.jpg",
-    "emporio": "/assets/maps/emporio_lyra.jpg",
-    "guilda": "/assets/maps/guilda_valenmar.jpg",
-    "capitania": "/assets/maps/capitania_valenmar.jpg"
+    "taberna": "/assets/maps/taberna_ancora_dourada.jpeg",
+    "forja": "/assets/maps/forja_valenmar.jpeg",
+    "emporio": "/assets/maps/emporio_lyra.jpeg",
+    "guilda": "/assets/maps/guilda_valenmar.jpeg",
+    "capitania": "/assets/maps/capitania_valenmar.jpeg"
   },
   "realmAmbientTints": {
     "costa_de_valenmar": { "color": "#f59e0b", "alpha": 0.04, "label": "Brisa Costeira Quente" },

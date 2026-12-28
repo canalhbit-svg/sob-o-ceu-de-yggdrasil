@@ -212,6 +212,14 @@ function loadJson(filename) {
   return JSON.parse(fs.readFileSync(path.join(DATA_DIR, filename), 'utf8'));
 }
 
+function loadLockedMapsConfig() {
+  const lockedPath = path.join(DATA_DIR, 'locked_maps.json');
+  if (!fs.existsSync(lockedPath)) {
+    return { lockedMaps: [], approvedInteriorTemplates: {}, realmAmbientTints: {} };
+  }
+  return JSON.parse(fs.readFileSync(lockedPath, 'utf8'));
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -487,6 +495,7 @@ function buildPropJobs() {
 function buildInteriorJobs() {
   return Object.entries(INTERIOR_PROMPTS).map(([id, desc]) => ({
     category: 'interiors',
+    mapId: id,
     label: `Interior: ${id}`,
     outPath: path.join(OUT_DIRS.maps, `${id}.jpg`),
     prompt: `${desc}, ${INTERIOR_MAP_STYLE}`,
@@ -525,6 +534,7 @@ function buildAtlasMapJob(mapId) {
   return [
     {
       category: 'map',
+      mapId: loc.id,
       label: `Mapa Atlas: ${loc.nome} (${loc.id})`,
       outPath: path.join(OUT_DIRS.maps, `${loc.id}.jpg`),
       prompt: `${desc}, ${EXTERIOR_MAP_STYLE}`,
@@ -554,8 +564,9 @@ Lotes disponíveis:
   all          Executa todos os lotes acima em sequência
 
 Opções:
-  --force    Sobrescreve arquivos que já existem
-  --dry-run  Valida prompts e arquivos sem chamar a API
+  --force          Sobrescreve arquivos que já existem (exceto mapas travados em data/locked_maps.json)
+  --unlock-locked  Permite explicitamente sobrescrever um mapa listado em data/locked_maps.json
+  --dry-run        Valida prompts e arquivos sem chamar a API
 `);
 }
 
@@ -565,8 +576,11 @@ async function main() {
   const mode = (positional[0] || '').toLowerCase();
   const targetArg = positional[1] || '';
   const force = args.includes('--force');
+  const unlockLocked = args.includes('--unlock-locked');
   const dryRun = args.includes('--dry-run');
   const useImgly = args.includes('--bg=imgly');
+  const lockedConfig = loadLockedMapsConfig();
+  const lockedMapIds = new Set(lockedConfig.lockedMaps || []);
 
   if (!['npcs', 'enemies', 'items', 'classes', 'projectiles', 'props', 'interiors', 'faces', 'map', 'all'].includes(mode)) {
     printUsage();
@@ -620,6 +634,12 @@ async function main() {
     const job = jobs[i];
     const relOut = path.relative(ROOT_DIR, job.outPath);
     const exists = fs.existsSync(job.outPath);
+
+    if (job.mapId && lockedMapIds.has(job.mapId) && !unlockLocked) {
+      skipped += 1;
+      console.log(`[${i + 1}/${jobs.length}] BLOQUEADO (mapa protegido em data/locked_maps.json): ${relOut} — use --unlock-locked para liberar.`);
+      continue;
+    }
 
     if (exists && !force) {
       skipped += 1;

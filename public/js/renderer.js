@@ -17,7 +17,8 @@ export class GameRenderer {
     this.deathAnims = new Map();
 
     this.cam = { x: 0, y: 0, zoom: 1, initialized: false, mapId: null };
-    this.lastView = { offsetX: 0, offsetY: 0, zoom: 1, camX: 0, camY: 0 };
+    this.lastView = { offsetX: 0, offsetY: 0, zoom: 1, scale: 1, camX: 0, camY: 0 };
+    this.assetVersion = Date.now();
 
     this.lightningAlpha = 0;
     this.lightningBolt = null;
@@ -87,10 +88,11 @@ export class GameRenderer {
     const rect = this.canvas.getBoundingClientRect();
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
-    const { offsetX, offsetY, zoom, camX, camY } = this.lastView;
+    const { offsetX, offsetY, scale, zoom, camX, camY } = this.lastView;
+    const activeScale = scale || zoom || 1;
     return {
-      x: Math.round((sx - offsetX) / zoom + camX),
-      y: Math.round((sy - offsetY) / zoom + camY)
+      x: Math.round((sx - offsetX) / activeScale + camX),
+      y: Math.round((sy - offsetY) / activeScale + camY)
     };
   }
 
@@ -113,7 +115,10 @@ export class GameRenderer {
 
   getMapImage(map) {
     if (!map || !map.backgroundImage) return null;
-    const url = map.backgroundImage;
+    const rawUrl = String(map.backgroundImage);
+    const url = rawUrl.includes('?')
+      ? rawUrl
+      : `${rawUrl}?v=${map.bgVersion || this.assetVersion}`;
     let entry = this.mapImages.get(url);
     if (!entry) {
       const img = new Image();
@@ -163,6 +168,20 @@ export class GameRenderer {
   }
 
   updateCamera(vw, vh, map, localPlayer, dt) {
+    // Interiores: escala contain (proporcional a 1600x900) exatamente centralizada no canvas
+    if (map.isInterior) {
+      const scale = Math.min(vw / map.width, vh / map.height);
+      const offsetX = Math.floor((vw - map.width * scale) / 2);
+      const offsetY = Math.floor((vh - map.height * scale) / 2);
+      this.cam.x = 0;
+      this.cam.y = 0;
+      this.cam.zoom = scale;
+      this.cam.mapId = map.id;
+      this.cam.initialized = true;
+      this.lastView = { offsetX, offsetY, zoom: scale, scale, camX: 0, camY: 0 };
+      return this.lastView;
+    }
+
     const fitZoom = Math.min(vw / map.width, vh / map.height);
     const minPlayZoom = vw <= 820 ? 0.72 : 1.05;
     const zoom = Math.max(fitZoom, minPlayZoom);
@@ -191,7 +210,7 @@ export class GameRenderer {
 
     const offsetX = maxCamX > 0 ? 0 : Math.floor((vw - map.width * zoom) / 2);
     const offsetY = maxCamY > 0 ? 0 : Math.floor((vh - map.height * zoom) / 2);
-    this.lastView = { offsetX, offsetY, zoom, camX: this.cam.x, camY: this.cam.y };
+    this.lastView = { offsetX, offsetY, zoom, scale: zoom, camX: this.cam.x, camY: this.cam.y };
     return this.lastView;
   }
 
@@ -200,7 +219,7 @@ export class GameRenderer {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
 
-    ctx.fillStyle = '#0b1120';
+    ctx.fillStyle = map && map.isInterior ? '#0b0d14' : '#0b1120';
     ctx.fillRect(0, 0, vw, vh);
 
     if (!map) return;
@@ -210,7 +229,7 @@ export class GameRenderer {
 
     ctx.save();
     ctx.translate(view.offsetX + shake.x, view.offsetY + shake.y);
-    ctx.scale(view.zoom, view.zoom);
+    ctx.scale(view.scale, view.scale);
     ctx.translate(-view.camX, -view.camY);
 
     // 1. Hand-painted 2.5D backgroundImage OR procedural fallback
@@ -221,6 +240,24 @@ export class GameRenderer {
       ctx.drawImage(bgImg, 0, 0, map.width, map.height);
     } else {
       ctx.drawImage(this.getFallbackTerrainCanvas(map), 0, 0);
+    }
+
+    // 1B. Optional realm ambientTint (differentiates future city interiors reusing approved templates)
+    if (map.ambientTint && map.ambientTint.color && map.ambientTint.alpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.35, Number(map.ambientTint.alpha) || 0.08);
+      ctx.fillStyle = map.ambientTint.color;
+      ctx.fillRect(0, 0, map.width, map.height);
+      ctx.restore();
+    }
+
+    // 1C. Subtle golden border framing centered interiors against dark #0b0d14 letterbox
+    if (map.isInterior) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200, 162, 83, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, map.width - 3, map.height - 3);
+      ctx.restore();
     }
 
     // 2. Living Water, Real-Time Reflections, Fountain Ripples & Animated Props
