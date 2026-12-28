@@ -885,6 +885,11 @@ function drawAnimatedEntityPng(destCtx, entry, worldX, worldY, finalHeight, anim
 }
 
 export function drawPixelNpc(destCtx, npc, now, scale = 1.95) {
+  // Prop-only scene objects (e.g. Quadro de Contratos, Mesa do Mapa-Múndi) NEVER draw a humanoid sprite
+  if (npc && (npc.isPropOnly || npc.isObject)) {
+    return;
+  }
+
   const npcKey = normalizeClassKey(npc.id);
   const entry = getUrlSpriteEntry(`/assets/sprites/npcs/${npcKey}.png`);
   if (entry.loaded && !entry.failed && entry.trimmed) {

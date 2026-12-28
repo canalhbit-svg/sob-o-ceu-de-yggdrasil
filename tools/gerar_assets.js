@@ -31,8 +31,11 @@ const PROJECTILE_STYLE =
 const PROP_STYLE =
   'hand-painted 2.5D top-down 3/4 view fantasy RPG environment prop, inspired by Tree of Savior and Albion Online, warm painterly brush strokes, crisp dark ink outline, centered, isolated on a solid pure white background, no water, no ground shadow, no text';
 
-const MAP_STYLE =
-  'hand-painted 2.5D top-down 3/4 view fantasy RPG game map environment, inspired by Tree of Savior and Albion Online, warm painterly storybook brushwork, crisp dark ink outlines, wide navigable pathways, empty of people or characters, no UI, no text, no watermark';
+const INTERIOR_MAP_STYLE =
+  'strictly overhead top-down 90-degree bird\'s-eye RPG tabletop battlemap floor plan, cutaway roof showing the entire room from directly above, hand-painted 2.5D fantasy style like Tree of Savior and Albion Online, clear open walkable floor in the center, wooden double entrance door on the bottom south edge, no characters, no first-person perspective, no eye-level camera, no wall close-up, no grid, no text';
+
+const EXTERIOR_MAP_STYLE =
+  'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
 
 const INTERIOR_PROMPTS = {
   taberna_ancora_dourada:
@@ -389,7 +392,7 @@ async function generateImageBuffer(prompt, accountId, apiToken) {
 function buildNpcJobs() {
   const npcs = loadJson('npcs.json');
   return npcs
-    .filter((npc) => !npc.isObject)
+    .filter((npc) => !npc.isObject && !npc.isPropOnly)
     .map((npc) => {
       const desc =
         NPC_DESCRIPTIONS[npc.id] ||
@@ -482,7 +485,7 @@ function buildInteriorJobs() {
     category: 'interiors',
     label: `Interior: ${id}`,
     outPath: path.join(OUT_DIRS.maps, `${id}.jpg`),
-    prompt: `${desc}, ${MAP_STYLE}`,
+    prompt: `${desc}, ${INTERIOR_MAP_STYLE}`,
     keepBackground: true,
     outputJpg16x9: true
   }));
@@ -500,7 +503,7 @@ function buildAtlasMapJob(mapId) {
       category: 'map',
       label: `Mapa Atlas: ${loc.nome} (${loc.id})`,
       outPath: path.join(OUT_DIRS.maps, `${loc.id}.jpg`),
-      prompt: `${desc}, ${MAP_STYLE}`,
+      prompt: `${desc}, ${EXTERIOR_MAP_STYLE}`,
       keepBackground: true,
       outputJpg16x9: true
     }

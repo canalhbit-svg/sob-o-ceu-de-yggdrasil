@@ -940,21 +940,23 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    if (npc.isObject) {
-      // Interactive map object (Quadro de Contratos / Mesa do Mapa-Múndi): subtle glowing rune aura
-      const pulse = 0.5 + 0.5 * Math.sin(now / 380);
-      const aura = ctx.createRadialGradient(npc.x, npc.y - 12, 4, npc.x, npc.y - 12, 34 + pulse * 8);
-      aura.addColorStop(0, `${npc.cor || '#facc15'}66`);
+    const isProp = Boolean(npc.isPropOnly || npc.isObject);
+    if (isProp) {
+      // Interactive prop-only object: subtle glowing highlight only (no humanoid sprite)
+      const pulse = 0.5 + 0.5 * Math.sin(now / 360);
+      const auraR = (isNear ? 42 : 30) + pulse * 8;
+      const aura = ctx.createRadialGradient(npc.x, npc.y - 12, 4, npc.x, npc.y - 12, auraR);
+      aura.addColorStop(0, `${npc.cor || '#facc15'}${isNear ? '88' : '52'}`);
       aura.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
-      ctx.arc(npc.x, npc.y - 12, 34 + pulse * 8, 0, Math.PI * 2);
+      ctx.arc(npc.x, npc.y - 12, auraR, 0, Math.PI * 2);
       ctx.fill();
     } else {
       drawPixelNpc(ctx, npc, now, 1.95);
     }
 
-    const labelOffset = npc.isObject ? 34 : 72;
+    const labelOffset = isProp ? 34 : 72;
     ctx.font = 'bold 12px "Inter", sans-serif';
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.2;

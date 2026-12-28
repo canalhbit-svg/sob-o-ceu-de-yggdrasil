@@ -1,11 +1,11 @@
 export class InputController {
-  constructor({ onInputChange, onAttack, onUseSkill, onInteract, onTogglePanel, onClosePanels, onToggleDevMode }) {
+  constructor({ onInputChange, onAttack, onUseSkill, onInteract, onTogglePanel, onEscape, onToggleDevMode }) {
     this.onInputChange = onInputChange;
     this.onAttack = onAttack;
     this.onUseSkill = onUseSkill;
     this.onInteract = onInteract;
     this.onTogglePanel = onTogglePanel;
-    this.onClosePanels = onClosePanels;
+    this.onEscape = onEscape;
     this.onToggleDevMode = onToggleDevMode;
 
     this.enabled = false;
@@ -59,7 +59,7 @@ export class InputController {
       if (!this.enabled || this.isTyping()) return;
 
       if (e.code === 'Escape') {
-        this.onClosePanels?.();
+        this.onEscape?.();
         return;
       }
 

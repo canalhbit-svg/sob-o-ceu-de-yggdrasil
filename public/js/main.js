@@ -78,7 +78,10 @@ const input = new InputController({
     }
   },
   onTogglePanel: (name) => ui.togglePanel(name),
-  onClosePanels: () => ui.closePanels(),
+  onEscape: () => {
+    if (ui.activePanel) ui.closePanels();
+    else ui.togglePanel('menu');
+  },
   onToggleDevMode: () => toggleDevMode()
 });
 

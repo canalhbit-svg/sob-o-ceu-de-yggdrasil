@@ -17,7 +17,7 @@ const REQUEST_DELAY_MS = 1800;
 const FORBIDDEN_LORE_RE = /\b(drag[aã]o|drag[oõ]es|dragons?)\b/gi;
 
 const MAP_STYLE =
-  'hand-painted 2.5D top-down 3/4 view fantasy RPG game map environment, inspired by Tree of Savior and Albion Online, warm painterly storybook brushwork, crisp dark ink outlines, wide navigable pathways, empty of people or characters, no UI, no text, no watermark';
+  'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
 
 let sharpLib = null;
 try {

@@ -180,8 +180,11 @@ export class UIController {
       sheet: document.getElementById('panel-sheet'),
       npc: document.getElementById('panel-npc'),
       shop: document.getElementById('panel-shop'),
-      atlas: document.getElementById('panel-atlas')
+      atlas: document.getElementById('panel-atlas'),
+      menu: document.getElementById('panel-menu')
     };
+    this.btnMenuShake = document.getElementById('btn-menu-shake');
+    this.qtToggle = document.getElementById('qt-toggle');
     this.worldAtlas = null;
     this.activeAtlasRealmId = 'all';
     this.atlasMapSvg = document.getElementById('atlas-map-svg');
@@ -341,15 +344,25 @@ export class UIController {
     document.getElementById('btn-open-skills').addEventListener('click', () => this.togglePanel('skills'));
     document.getElementById('btn-open-sheet').addEventListener('click', () => this.togglePanel('sheet'));
     document.getElementById('btn-open-atlas')?.addEventListener('click', () => this.togglePanel('atlas'));
-    if (this.btnToggleShake) {
-      const syncShakeLabel = (on) => {
-        this.btnToggleShake.textContent = `Tremor de Câmera: ${on ? 'Ligado' : 'Desligado'}`;
-      };
-      if (this.cb.isShakeEnabled) syncShakeLabel(this.cb.isShakeEnabled());
-      this.btnToggleShake.addEventListener('click', () => {
-        if (this.cb.onToggleShake) syncShakeLabel(this.cb.onToggleShake());
-      });
-    }
+    document.getElementById('btn-open-menu')?.addEventListener('click', () => this.togglePanel('menu'));
+
+    const syncShakeLabels = (on) => {
+      const txt = `Tremor de Câmera: ${on ? 'Ligado' : 'Desligado'}`;
+      if (this.btnToggleShake) this.btnToggleShake.textContent = txt;
+      if (this.btnMenuShake) this.btnMenuShake.textContent = txt;
+    };
+    if (this.cb.isShakeEnabled) syncShakeLabels(this.cb.isShakeEnabled());
+    this.btnToggleShake?.addEventListener('click', () => {
+      if (this.cb.onToggleShake) syncShakeLabels(this.cb.onToggleShake());
+    });
+    this.btnMenuShake?.addEventListener('click', () => {
+      if (this.cb.onToggleShake) syncShakeLabels(this.cb.onToggleShake());
+    });
+
+    this.qtToggle?.addEventListener('click', () => {
+      const collapsed = this.questTracker.classList.toggle('collapsed');
+      this.qtToggle.textContent = collapsed ? '▸' : '▾';
+    });
     this.shopTabBuy.addEventListener('click', () => {
       this.shopMode = 'buy';
       this.renderShopPanel();
@@ -367,12 +380,48 @@ export class UIController {
     });
 
     if (window.innerWidth <= 820) this.chatBox.classList.add('collapsed');
-    this.chatToggle.addEventListener('click', () => this.chatBox.classList.toggle('collapsed'));
+    this.chatToggle.addEventListener('click', () => {
+      const isCollapsed = this.chatBox.classList.toggle('collapsed');
+      if (!isCollapsed) {
+        this.chatBox.classList.remove('passive');
+        this.chatLog.scrollTop = this.chatLog.scrollHeight;
+      } else {
+        this.chatBox.classList.add('passive');
+      }
+    });
+
+    this.chatInput.addEventListener('focus', () => {
+      this.chatBox.classList.remove('collapsed', 'passive');
+      this.chatLog.scrollTop = this.chatLog.scrollHeight;
+    });
+
+    this.chatInput.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (document.activeElement !== this.chatInput) {
+          this.chatBox.classList.add('passive');
+        }
+      }, 150);
+    });
+
+    // Pressing Enter opens & focuses the collapsible chat cleanly
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' && document.body.classList.contains('screen-game') && !this.activePanel) {
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          e.preventDefault();
+          this.chatBox.classList.remove('collapsed', 'passive');
+          this.chatInput.focus();
+        }
+      }
+    });
 
     this.chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = this.chatInput.value.trim();
-      if (!text) return;
+      if (!text) {
+        this.chatInput.blur();
+        return;
+      }
       this.cb.onSendChat(text);
       this.chatInput.value = '';
       this.chatInput.blur();
@@ -1619,7 +1668,7 @@ export class UIController {
     if (player) {
       this.lastPlayer = player;
       this.hudName.textContent = player.name;
-      this.hudLevel.textContent = `Nív. ${player.level}`;
+      this.hudLevel.textContent = String(player.level);
       this.hudIdentity.textContent = `${player.raceName} · ${player.className}`;
 
       this.hudHpText.textContent = `${player.hp} / ${player.maxHp}`;
@@ -1644,11 +1693,15 @@ export class UIController {
 
     if (map) {
       this.hudMap.textContent = map.nome;
-      this.hudZone.textContent = map.safeZone ? 'Zona Segura' : 'Zona de Aventura';
+      this.hudZone.textContent = map.safeZone ? 'Segura' : 'Combate';
       this.hudZone.className = `zone-badge ${map.safeZone ? 'safe' : 'adventure'}`;
     }
 
-    if (sky) this.hudSky.textContent = sky.nome;
+    if (sky) {
+      const skyIcons = { 1: '☀', 2: '⛅', 3: '⛈' };
+      this.hudSky.textContent = skyIcons[sky.id] || '☀';
+      this.hudSky.title = `${sky.nome} (/ceu ${sky.id || 1})`;
+    }
   }
 
   updateHotbar(player) {
