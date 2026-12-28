@@ -229,7 +229,8 @@ export class UIController {
       hueShift: 'original',
       auraColor: 'none',
       customSpriteUrl: null,
-      portraitUrl: null
+      portraitUrl: null,
+      spritesheetUrl: null
     };
 
     // HUD DOM
@@ -615,9 +616,10 @@ export class UIController {
   }
 
   clearGeneratedVisualNote() {
-    if (this.appearance.customSpriteUrl || this.appearance.portraitUrl) {
+    if (this.appearance.customSpriteUrl || this.appearance.portraitUrl || this.appearance.spritesheetUrl) {
       this.appearance.customSpriteUrl = null;
       this.appearance.portraitUrl = null;
+      this.appearance.spritesheetUrl = null;
       this.btnRegenerateAiVisual?.classList.add('hidden');
       if (this.aiGenStatus) {
         this.aiGenStatus.textContent = 'Aparência alterada — clique em "✨ Gerar Visual Único (IA)" para pintar esta combinação.';
@@ -651,6 +653,7 @@ export class UIController {
       if (res && res.ok && res.customSpriteUrl) {
         this.appearance.customSpriteUrl = res.customSpriteUrl;
         this.appearance.portraitUrl = res.portraitUrl || null;
+        this.appearance.spritesheetUrl = res.spritesheetUrl || null;
         this.btnRegenerateAiVisual?.classList.remove('hidden');
         if (this.aiGenStatus) {
           const storageLabel = res.storage === 'supabase' ? 'salvo na nuvem (Supabase)' : 'salvo localmente';
@@ -681,6 +684,7 @@ export class UIController {
     if (this.raceSearch) this.raceSearch.value = '';
     this.appearance.customSpriteUrl = null;
     this.appearance.portraitUrl = null;
+    this.appearance.spritesheetUrl = null;
     this.btnRegenerateAiVisual?.classList.add('hidden');
     if (this.aiGenStatus) {
       this.aiGenStatus.textContent = 'Opcional (~4-6s): pinta um Sprite 2.5D transparente e Retrato sob medida salvos na nuvem.';

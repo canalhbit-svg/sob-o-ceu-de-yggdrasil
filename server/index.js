@@ -20,6 +20,7 @@ const { createShopSystem } = require('./shop');
 const { PartyManager, MAX_PARTY_SIZE } = require('./partyManager');
 const { WorldEngine, xpForNextLevel } = require('./world');
 const visualGenerator = require('./visualGenerator');
+const { generateCharacterSpritesheet } = require('./spritesheetFactory');
 
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'yggdrasil_dev_secret_troque_no_env';
@@ -475,6 +476,52 @@ app.post('/api/characters', requireJwt, async (req, res) => {
       hotbar,
       appearance
     });
+
+    // If character was created without pre-generating an AI spritesheet, generate asynchronously
+    // in the background and hot-swap live via Socket.io (`player:appearanceUpdated`)!
+    if (!created.appearance || !created.appearance.spritesheetUrl) {
+      setImmediate(async () => {
+        try {
+          const sheetRes = await generateCharacterSpritesheet({
+            characterId: created.id,
+            raceId: created.raceId,
+            classId: created.classId,
+            bodyId: created.appearance?.bodyId,
+            faceId: created.appearance?.faceId,
+            hairStyle: created.appearance?.hairStyle,
+            hairColor: created.appearance?.hairColor,
+            skinTone: created.appearance?.skinTone
+          });
+          if (!sheetRes || !sheetRes.ok || !sheetRes.spritesheetUrl) return;
+
+          const updatedApp = database.normalizeAppearance({
+            ...created.appearance,
+            spritesheetUrl: sheetRes.spritesheetUrl
+          });
+          await database.updateCharacterAppearance(created.id, updatedApp);
+
+          for (const onlinePlayer of activePlayers.values()) {
+            if (onlinePlayer.characterId === created.id) {
+              onlinePlayer.appearance = updatedApp;
+              io.to(mapsManager.getRoomName(onlinePlayer.mapId)).emit('player:appearanceUpdated', {
+                playerId: onlinePlayer.socketId,
+                characterId: onlinePlayer.characterId,
+                appearance: updatedApp
+              });
+              const sock = io.sockets.sockets.get(onlinePlayer.socketId);
+              if (sock) {
+                sock.emit('chat', {
+                  system: true,
+                  text: '✨ Sua spritesheet 4×4 animada ficou pronta e foi aplicada automaticamente!'
+                });
+              }
+            }
+          }
+        } catch (bgErr) {
+          console.warn('[SpritesheetAsync] Falha ao gerar spritesheet em segundo plano:', bgErr.message);
+        }
+      });
+    }
 
     return res.status(201).json({
       character: enrichCharacterSummary(created)

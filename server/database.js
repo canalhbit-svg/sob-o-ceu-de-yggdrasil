@@ -46,7 +46,8 @@ const DEFAULT_APPEARANCE_OBJ = {
   capeColor: '#7f1d1d',
   extra: 'nenhum',
   customSpriteUrl: null,
-  portraitUrl: null
+  portraitUrl: null,
+  spritesheetUrl: null
 };
 
 const VALID_GENDERS = new Set(['m', 'f']);
@@ -60,13 +61,13 @@ function sanitizeCustomAssetUrl(val, localPrefix, storageFolder) {
   if (typeof val !== 'string') return null;
   const trimmed = val.trim();
   if (!trimmed) return null;
-  const localRe = new RegExp(`^${localPrefix.replace(/\//g, '\\/')}[a-f0-9]{8,32}\\.png$`);
+  const localRe = new RegExp(`^${localPrefix.replace(/\//g, '\\/')}[a-zA-Z0-9_-]{4,64}\\.png$`);
   if (localRe.test(trimmed)) return trimmed;
 
   // Allow public Supabase Storage URLs from the `character-assets` bucket
   try {
     const parsed = new URL(trimmed);
-    const storageRe = new RegExp(`\\/storage\\/v1\\/object\\/public\\/character-assets\\/${storageFolder}\\/[a-f0-9]{8,32}\\.png$`);
+    const storageRe = new RegExp(`\\/storage\\/v1\\/object\\/public\\/character-assets\\/${storageFolder}\\/[a-zA-Z0-9_-]{4,64}\\.png$`);
     if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && storageRe.test(parsed.pathname)) {
       return trimmed;
     }
@@ -125,7 +126,10 @@ function normalizeAppearance(raw) {
     capeColor: sanitizeHexColor(src.capeColor, DEFAULT_APPEARANCE_OBJ.capeColor),
     extra: VALID_EXTRAS.has(src.extra) ? src.extra : DEFAULT_APPEARANCE_OBJ.extra,
     customSpriteUrl: sanitizeCustomAssetUrl(src.customSpriteUrl, '/assets/sprites/custom/', 'sprites'),
-    portraitUrl: sanitizeCustomAssetUrl(src.portraitUrl, '/assets/portraits/custom/', 'portraits')
+    portraitUrl: sanitizeCustomAssetUrl(src.portraitUrl, '/assets/portraits/custom/', 'portraits'),
+    spritesheetUrl:
+      sanitizeCustomAssetUrl(src.spritesheetUrl, '/assets/sprites/custom/', 'sheets') ||
+      sanitizeCustomAssetUrl(src.spritesheetUrl, '/assets/sprites/classes/', 'sheets')
   };
 }
 
@@ -460,6 +464,28 @@ async function saveCharacter(player) {
   }
 }
 
+async function listAllCharacters() {
+  const { data, error } = await getClient()
+    .from('characters')
+    .select('*')
+    .order('id', { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data || []).map(hydrateCharacter);
+}
+
+async function updateCharacterAppearance(characterId, appearance) {
+  if (!supabase || !characterId) return;
+  const cleanApp = normalizeAppearance(appearance);
+  const { error } = await supabase
+    .from('characters')
+    .update({ appearance: cleanApp })
+    .eq('id', characterId);
+  if (error) {
+    console.error(`[Supabase] Erro ao atualizar appearance do personagem ${characterId}:`, error.message);
+  }
+}
+
 async function getWorldState(key, fallback = null) {
   if (!supabase) return fallback;
   const { data, error } = await supabase
@@ -501,6 +527,8 @@ module.exports = {
   findAccountByUsername,
   createAccount,
   listCharactersByAccountId,
+  listAllCharacters,
+  updateCharacterAppearance,
   getCharacterByIdForAccount,
   findCharacterByName,
   createCharacter,

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
+const { generateCharacterSpritesheet } = require('./spritesheetFactory');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
@@ -325,8 +326,10 @@ async function generateCharacterVisuals(rawInput) {
 
   const localSpriteFile = path.join(CUSTOM_SPRITES_DIR, `${hash}.png`);
   const localPortraitFile = path.join(CUSTOM_PORTRAITS_DIR, `${hash}.png`);
+  const localSheetFile = path.join(CUSTOM_SPRITES_DIR, `${hash}_sheet.png`);
   const localSpriteUrl = `/assets/sprites/custom/${hash}.png`;
   const localPortraitUrl = `/assets/portraits/custom/${hash}.png`;
+  const localSheetUrl = `/assets/sprites/custom/${hash}_sheet.png`;
 
   if (!spec.regenerate && fs.existsSync(localSpriteFile) && fs.existsSync(localPortraitFile)) {
     return {
@@ -335,7 +338,8 @@ async function generateCharacterVisuals(rawInput) {
       storage: 'local',
       hash,
       customSpriteUrl: localSpriteUrl,
-      portraitUrl: localPortraitUrl
+      portraitUrl: localPortraitUrl,
+      spritesheetUrl: fs.existsSync(localSheetFile) ? localSheetUrl : null
     };
   }
 
@@ -352,15 +356,18 @@ async function generateCharacterVisuals(rawInput) {
   const { spritePrompt, portraitPrompt } = buildPrompts(spec);
 
   try {
-    const [rawSprite, rawPortrait] = await Promise.all([
+    const [rawSprite, rawPortrait, sheetRes] = await Promise.all([
       callCloudflareFlux(spritePrompt, accountId, apiToken),
-      callCloudflareFlux(portraitPrompt, accountId, apiToken)
+      callCloudflareFlux(portraitPrompt, accountId, apiToken),
+      generateCharacterSpritesheet(spec, { regenerate: spec.regenerate }).catch(() => ({ ok: false }))
     ]);
 
     const [transparentSprite, cleanPortrait] = await Promise.all([
       removeWhiteBgWithSharp(rawSprite),
       formatPortraitPng(rawPortrait)
     ]);
+
+    const spritesheetUrl = sheetRes && sheetRes.ok ? sheetRes.spritesheetUrl : null;
 
     // Always write local cache copy as instant fallback
     try {
@@ -383,7 +390,8 @@ async function generateCharacterVisuals(rawInput) {
           storage: 'supabase',
           hash,
           customSpriteUrl: cloudSpriteUrl,
-          portraitUrl: cloudPortraitUrl
+          portraitUrl: cloudPortraitUrl,
+          spritesheetUrl
         };
       }
     } catch (storageErr) {
@@ -396,7 +404,8 @@ async function generateCharacterVisuals(rawInput) {
       storage: 'local',
       hash,
       customSpriteUrl: localSpriteUrl,
-      portraitUrl: localPortraitUrl
+      portraitUrl: localPortraitUrl,
+      spritesheetUrl
     };
   } catch (err) {
     return {

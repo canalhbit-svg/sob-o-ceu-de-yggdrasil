@@ -410,25 +410,44 @@ export function isCustomSpriteUrl(url) {
   if (!url || typeof url !== 'string') return false;
   return (
     url.startsWith('/assets/sprites/custom/') ||
-    /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/character-assets\/sprites\/[a-f0-9]{8,32}\.png$/i.test(url)
+    /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/character-assets\/sprites\/[a-zA-Z0-9_-]{4,64}\.png$/i.test(url)
   );
 }
 
-export function getClassSpriteEntry(classId, gender = null, customSpriteUrl = null) {
-  if (isCustomSpriteUrl(customSpriteUrl)) {
-    const customEntry = getUrlSpriteEntry(customSpriteUrl);
-    if (customEntry.loaded && !customEntry.failed && customEntry.trimmed) {
-      return customEntry;
+export function isSpritesheetUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return (
+    url.startsWith('/assets/sprites/custom/') ||
+    url.startsWith('/assets/sprites/classes/') ||
+    /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/character-assets\/sheets\/[a-zA-Z0-9_-]{4,64}\.png$/i.test(url)
+  );
+}
+
+// 3-tier priority loader:
+// 1. player.appearance.spritesheetUrl (unique character 4x4 sheet in Supabase Storage / custom)
+// 2. /assets/sprites/classes/<classId>_sheet.png (standard class 4x4 sheet)
+// 3. Single-PNG fallback (customSpriteUrl -> <classId>_<gender>.png -> <classId>.png)
+export function getClassSpriteEntry(classId, gender = null, customSpriteUrl = null, spritesheetUrl = null) {
+  if (isSpritesheetUrl(spritesheetUrl)) {
+    const uniqueSheet = getUrlSpriteEntry(spritesheetUrl);
+    if (uniqueSheet.loaded && !uniqueSheet.failed && uniqueSheet.trimmed) {
+      return uniqueSheet;
     }
   }
 
   const key = normalizeClassKey(classId);
 
-  // Auto-detect 4x4 spritesheet (<classId>_sheet.png) first when present
-  const sheetUrl = `/assets/sprites/classes/${key}_sheet.png`;
-  const sheetEntry = getUrlSpriteEntry(sheetUrl);
-  if (sheetEntry.loaded && !sheetEntry.failed && sheetEntry.trimmed) {
-    return sheetEntry;
+  const classSheetUrl = `/assets/sprites/classes/${key}_sheet.png`;
+  const classSheetEntry = getUrlSpriteEntry(classSheetUrl);
+  if (classSheetEntry.loaded && !classSheetEntry.failed && classSheetEntry.trimmed) {
+    return classSheetEntry;
+  }
+
+  if (isCustomSpriteUrl(customSpriteUrl)) {
+    const customEntry = getUrlSpriteEntry(customSpriteUrl);
+    if (customEntry.loaded && !customEntry.failed && customEntry.trimmed) {
+      return customEntry;
+    }
   }
 
   const baseUrl = `/assets/sprites/classes/${key}.png`;
@@ -471,6 +490,7 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
     ? appearance.gender
     : bodyCfg.baseGender;
   const customSpriteUrl = appearance.customSpriteUrl || null;
+  const spritesheetUrl = appearance.spritesheetUrl || null;
   const hueShift = appearance.hueShift || 'original';
   const auraColor = appearance.auraColor || 'none';
 
@@ -480,7 +500,7 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
   const bodyWidthMult = bodyCfg.scaleX;
   const finalHeight = baseHeight * raceScale * bodyHeightMult;
 
-  const entry = getClassSpriteEntry(classId, gender, customSpriteUrl);
+  const entry = getClassSpriteEntry(classId, gender, customSpriteUrl, spritesheetUrl);
   const isSheet4x4 = Boolean(entry.isGrid4x4);
   const frameIdx = selectActiveFrameIndex(entry, state, now, walkPhase, anim.attackProgress || 0, hitFlash);
   const spriteCanvas = entry.loaded && !entry.failed && entry.trimmed ? getVariantCanvas(entry, hueShift, frameIdx) : null;
@@ -588,8 +608,11 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
     }
     destCtx.restore();
 
-    // Real-time Articulated Weapon Layer (for single-PNG heroes & custom AI sprites; skipped when 4x4 sheet bakes attack)
-    if (!isSheet4x4 && deathProgress <= 0 && !options.hideWeaponLayer) {
+    // Real-time Articulated Weapon Layer:
+    // - Always active on single-PNG heroes
+    // - Also active during attack/cast on 4x4 sheets to provide exact aimAngle bowstring draw, slash trail & staff ring
+    const showArticulatedWeapon = deathProgress <= 0 && !options.hideWeaponLayer && (!isSheet4x4 || state === 'attack' || state === 'cast');
+    if (showArticulatedWeapon) {
       const aimAngle = typeof options.aimAngle === 'number'
         ? options.aimAngle
         : (typeof facing === 'number' ? facing : (flipX ? Math.PI : 0));

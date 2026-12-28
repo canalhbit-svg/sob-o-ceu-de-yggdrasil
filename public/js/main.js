@@ -394,6 +394,18 @@ function connectToWorld(characterId) {
     ui.renderActivePanel();
   });
 
+  socket.on('player:appearanceUpdated', ({ playerId, characterId, appearance }) => {
+    if (!appearance) return;
+    for (const p of state.players || []) {
+      if (p.id === playerId || (characterId && p.characterId === characterId)) {
+        p.appearance = { ...(p.appearance || {}), ...appearance };
+      }
+    }
+    if (playerId === state.myId) {
+      syncHud();
+    }
+  });
+
   socket.on('vfx', (effect) => renderer.addVfx(effect));
   socket.on('floatingText', (ft) => renderer.addFloatingText(ft));
 
