@@ -297,7 +297,7 @@ export class GameRenderer {
     return this.lastView;
   }
 
-  render({ map, players, npcs, localPlayer, questsList, itemsById, worldAtlas, nearNpcId, enemies, projectiles, turrets, zones, myId, sky, devMode, dt, now }) {
+  render({ map, players, npcs, localPlayer, questsList, itemsById, worldAtlas, party, nearNpcId, enemies, projectiles, turrets, zones, myId, sky, devMode, dt, now }) {
     const ctx = this.ctx;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -355,7 +355,7 @@ export class GameRenderer {
     // 4. Portals, zones, Y-sorted world entities (NPCs, turrets, enemies + death fall, players), projectiles, VFX
     this.drawPortals(map, localPlayer, worldAtlas, now);
     this.drawZones(zones, now);
-    this.drawDepthSortedEntities({ map, players, npcs, localPlayer, questsList, itemsById, nearNpcId, enemies, turrets, myId, dt, now });
+    this.drawDepthSortedEntities({ map, players, npcs, localPlayer, questsList, itemsById, party, nearNpcId, enemies, turrets, myId, dt, now });
     this.vfx.drawProjectiles(ctx, map.id, projectiles, now);
     this.vfx.drawVfx(ctx, map.id, now);
     this.vfx.drawParticles(ctx, map.id, dt, now);
@@ -381,7 +381,8 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // 6. Compact Minimap in top-right viewport corner
+    // 6. Compact Minimap in top-right viewport corner + Offscreen Party Arrows
+    this.drawOffscreenPartyArrows(vw, vh, view, players, localPlayer, myId, now);
     this.drawMinimap(vw, map, bgImg, players, npcs, enemies, myId);
 
     // 7. F9 / /dev Screen HUD Banner
@@ -934,7 +935,7 @@ export class GameRenderer {
     return rec;
   }
 
-  drawDepthSortedEntities({ map, players, npcs, localPlayer, questsList, itemsById, nearNpcId, enemies, turrets, myId, dt, now }) {
+  drawDepthSortedEntities({ map, players, npcs, localPlayer, questsList, itemsById, party, nearNpcId, enemies, turrets, myId, dt, now }) {
     const ctx = this.ctx;
     const sorted = [];
 
@@ -989,7 +990,7 @@ export class GameRenderer {
 
     for (const item of sorted) {
       if (item.kind === 'player') {
-        this.drawSinglePlayer(item.data, itemsById, myId, dt, now, map);
+        this.drawSinglePlayer(item.data, itemsById, localPlayer, myId, dt, now, map);
       } else if (item.kind === 'npc') {
         this.drawSingleNpc(item.data, localPlayer, questsList, nearNpcId, now);
       } else if (item.kind === 'enemy') {
@@ -1006,14 +1007,27 @@ export class GameRenderer {
     }
   }
 
-  drawSinglePlayer(p, itemsById, myId, dt, now, map) {
+  drawSinglePlayer(p, itemsById, localPlayer, myId, dt, now, map) {
     const ctx = this.ctx;
     const anim = this.updateEntityAnim(`p:${p.id}`, p.x, p.y, p.hp, p.facing, dt, now, map);
     const mainItem = p.equipment?.arma && itemsById ? itemsById[p.equipment.arma] : null;
     const offItem = p.equipment?.secundaria && itemsById ? itemsById[p.equipment.secundaria] : null;
     const isAttacking = p.swingMs > 0;
-    const animState = isAttacking ? 'attack' : anim.moving > 0.08 ? 'walk' : 'idle';
+    const animState = p.downed ? 'idle' : isAttacking ? 'attack' : anim.moving > 0.08 ? 'walk' : 'idle';
     const attackProgress = isAttacking ? Math.max(0, Math.min(1, 1 - p.swingMs / 260)) : 0;
+    const isPartyAlly = Boolean(localPlayer && localPlayer.partyId && p.id !== myId && p.partyId === localPlayer.partyId);
+
+    // Soft turquoise ring under party teammates' feet
+    if (isPartyAlly && !p.dead) {
+      const pulse = 0.6 + 0.3 * Math.sin(now / 300);
+      ctx.save();
+      ctx.strokeStyle = p.downed ? `rgba(239, 68, 68, ${pulse})` : `rgba(34, 211, 238, ${pulse})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 1, 26, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Flip towards attack direction during attack
     let flipX = anim.flipX;
@@ -1029,7 +1043,8 @@ export class GameRenderer {
       time: now,
       walkPhase: anim.walkPhase,
       attackProgress,
-      hitFlash: anim.hitFlash
+      hitFlash: anim.hitFlash,
+      deathProgress: p.downed ? 0.55 : 0
     }, {
       baseHeight,
       flipX,
@@ -1044,16 +1059,96 @@ export class GameRenderer {
     ctx.textAlign = 'center';
     ctx.lineWidth = 3.2;
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.88)';
-    const tag = `${p.name} [Nv.${p.level}]`;
+    const tag = `${isPartyAlly ? '★ ' : ''}${p.name} [Nv.${p.level}]`;
     ctx.strokeText(tag, p.x, labelY);
-    ctx.fillStyle = p.id === myId ? '#f3d58d' : '#f8fafc';
+    ctx.fillStyle = p.id === myId ? '#f3d58d' : isPartyAlly ? '#67e8f9' : '#f8fafc';
     ctx.fillText(tag, p.x, labelY);
 
     const hpPct = Math.max(0, Math.min(1, anim.visualHp / Math.max(1, p.maxHp)));
     ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
     ctx.fillRect(p.x - 22, labelY + 5, 44, 5.5);
-    ctx.fillStyle = p.id === myId ? '#22c55e' : '#38bdf8';
+    ctx.fillStyle = p.id === myId ? '#22c55e' : isPartyAlly ? '#22d3ee' : '#38bdf8';
     ctx.fillRect(p.x - 21, labelY + 6, 42 * hpPct, 3.5);
+
+    // Downed SOS countdown bar (15s)
+    if (p.downed) {
+      const remPct = Math.max(0, Math.min(1, (p.downedMs || 0) / 15000));
+      const sec = ((p.downedMs || 0) / 1000).toFixed(1);
+      ctx.save();
+      ctx.font = '900 11px "Inter", sans-serif';
+      ctx.fillStyle = '#fca5a5';
+      ctx.strokeText(`🆘 SOCORRO (${sec}s)`, p.x, labelY - 16);
+      ctx.fillText(`🆘 SOCORRO (${sec}s)`, p.x, labelY - 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(p.x - 28, labelY - 11, 56, 6);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(p.x - 27, labelY - 10, 54 * remPct, 4);
+      ctx.restore();
+    }
+
+    // Active revive channel progress bar (~2s)
+    if (p.reviveProgress > 0) {
+      ctx.save();
+      ctx.font = '800 10.5px "Inter", sans-serif';
+      ctx.fillStyle = '#67e8f9';
+      ctx.strokeText('REVIVENDO...', p.x, labelY - 16);
+      ctx.fillText('REVIVENDO...', p.x, labelY - 16);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.fillRect(p.x - 28, labelY - 11, 56, 6);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(p.x - 27, labelY - 10, 54 * Math.min(1, p.reviveProgress), 4);
+      ctx.restore();
+    }
+  }
+
+  drawOffscreenPartyArrows(vw, vh, view, players, localPlayer, myId, now) {
+    if (!localPlayer || !localPlayer.partyId || !view) return;
+    const ctx = this.ctx;
+    const scale = view.scale || view.zoom || 1;
+    const pad = 34;
+
+    for (const p of players || []) {
+      if (p.id === myId || p.partyId !== localPlayer.partyId) continue;
+      const sx = (p.x - view.camX) * scale + view.offsetX;
+      const sy = (p.y - view.camY) * scale + view.offsetY;
+      if (sx >= 16 && sx <= vw - 16 && sy >= 16 && sy <= vh - 16) continue;
+
+      const cx = vw / 2;
+      const cy = vh / 2;
+      const ang = Math.atan2(sy - cy, sx - cx);
+      const ax = Math.max(pad, Math.min(vw - pad, sx));
+      const ay = Math.max(pad + 56, Math.min(vh - pad - 56, sy));
+      const col = p.downed ? '#ef4444' : '#22d3ee';
+      const pulse = p.downed ? 0.65 + 0.35 * Math.sin(now / 150) : 0.9;
+
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.translate(ax, ay);
+      ctx.rotate(ang);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#0b1120';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-8, -7);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.save();
+      ctx.font = 'bold 10.5px "Inter", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.downed ? '#fca5a5' : '#cffafe';
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+      ctx.lineWidth = 3;
+      const label = p.downed ? `🆘 ${p.name}` : p.name;
+      ctx.strokeText(label, ax, ay + 20);
+      ctx.fillText(label, ax, ay + 20);
+      ctx.restore();
+    }
   }
 
   getNpcMarker(npc, localPlayer, questsList) {

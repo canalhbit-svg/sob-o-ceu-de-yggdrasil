@@ -16,8 +16,10 @@ const state = {
   questsList: [],
   itemsById: {},
   worldAtlas: null,
+  party: null,
   nearNpc: null,
   nearDoor: null,
+  nearDownedAlly: null,
   enemies: [],
   projectiles: [],
   turrets: [],
@@ -58,6 +60,11 @@ const ui = new UIController({
   onAcceptQuest: (questId) => socket?.emit('quest:accept', { questId }),
   onTurnInQuest: (questId, choiceId = null) => socket?.emit('quest:turnin', { questId, choiceId }),
   onPinQuest: (questId) => socket?.emit('quest:pin', { questId }),
+  onPartyInvite: (payload) => socket?.emit('party:invite', payload),
+  onPartyRespond: (inviteId, accept) => socket?.emit('party:respond', { inviteId, accept }),
+  onPartyLeave: () => socket?.emit('party:leave'),
+  onPartyKick: (targetSocketId) => socket?.emit('party:kick', { targetSocketId }),
+  onPartyPromote: (targetSocketId) => socket?.emit('party:promote', { targetSocketId }),
   onShopBuy: (npcId, itemId) => socket?.emit('shop:buy', { npcId, itemId }),
   onShopSell: (npcId, itemIndex) => socket?.emit('shop:sell', { npcId, itemIndex }),
   onToggleShake: () => {
@@ -73,7 +80,9 @@ const input = new InputController({
   onAttack: () => socket?.emit('attack'),
   onUseSkill: (slot) => socket?.emit('useSkill', { slot }),
   onInteract: () => {
-    if (state.nearNpc) {
+    if (state.nearDownedAlly) {
+      socket?.emit('party:reviveStart', { targetSocketId: state.nearDownedAlly.id });
+    } else if (state.nearNpc) {
       socket?.emit('npc:interact', { npcId: state.nearNpc.id });
     } else if (state.nearDoor) {
       socket?.emit('portal:interact', { portalId: state.nearDoor.id });
@@ -110,8 +119,23 @@ gameCanvas.addEventListener('pointermove', (e) => {
 });
 
 gameCanvas.addEventListener('pointerdown', (e) => {
-  if (!state.devMode.enabled || !state.map || e.button !== 0) return;
+  if (!state.map || e.button !== 0) return;
   const pt = renderer.screenToWorld(e.clientX, e.clientY);
+
+  // Clicking another player on canvas invites them to party (when not in Dev Mode)
+  if (!state.devMode.enabled) {
+    if (!ui.activePanel) {
+      for (const p of state.players || []) {
+        if (p.id === state.myId) continue;
+        if (Math.hypot(pt.x - p.x, pt.y - (p.y - 26)) <= 32) {
+          socket?.emit('party:invite', { targetSocketId: p.id });
+          return;
+        }
+      }
+    }
+    return;
+  }
+
   state.devMode.dragging = true;
   state.devMode.startX = Math.max(0, Math.min(state.map.width, pt.x));
   state.devMode.startY = Math.max(0, Math.min(state.map.height, pt.y));
@@ -276,6 +300,7 @@ function connectToWorld(characterId) {
     input.setEnabled(true);
     renderer.resize();
     syncHud();
+    ui.updatePartyState(state.party, state.players, state.myId, map.id);
     ui.showMapToast(`${map.nome} · ${map.safeZone ? 'Zona Segura' : 'Zona de Aventura'}`);
   });
 
@@ -287,7 +312,8 @@ function connectToWorld(characterId) {
     state.npcs = npcs || [];
     state.nearNpc = null;
     state.nearDoor = null;
-    ui.updateNearbyInteractable({ npc: null, door: null });
+    state.nearDownedAlly = null;
+    ui.updateNearbyInteractable({ npc: null, door: null, downedAlly: null });
     ui.closePanels();
     state.enemies = [];
     state.projectiles = [];
@@ -296,6 +322,7 @@ function connectToWorld(characterId) {
     if (sky) state.sky = sky;
 
     syncHud();
+    ui.updatePartyState(state.party, state.players, state.myId, map.id);
     ui.showMapToast(`${map.nome} · ${map.safeZone ? 'Zona Segura' : 'Zona de Aventura'}`);
   });
 
@@ -306,6 +333,9 @@ function connectToWorld(characterId) {
   socket.on('mapState', ({ mapId, sky, players, enemies, projectiles, turrets, zones }) => {
     if (!state.map || state.map.id !== mapId) return;
     state.players = players || [];
+    ui.playersInMap = state.players;
+    ui.mySocketId = state.myId;
+    ui.currentMapId = mapId;
     state.enemies = enemies || [];
     state.projectiles = projectiles || [];
     state.turrets = turrets || [];
@@ -335,17 +365,34 @@ function connectToWorld(characterId) {
   socket.on('chat', (msg) => ui.appendChat(msg));
   socket.on('devMode:toggle', () => toggleDevMode());
 
+  socket.on('party:update', (partyData) => {
+    state.party = partyData || null;
+    ui.updatePartyState(state.party, state.players, state.myId, state.map ? state.map.id : null);
+  });
+
+  socket.on('party:invited', (invite) => {
+    ui.showPartyInvite(invite);
+  });
+
+  socket.on('party:inviteExpired', ({ inviteId }) => {
+    ui.hidePartyInvite(inviteId);
+  });
+
   socket.on('forceLogout', (reason) => {
     logout(reason || 'Sessão encerrada.');
   });
 }
 
 async function switchCharacter() {
+  state.party = null;
+  ui.updatePartyState(null, [], null, null);
   disconnectSocket();
   await openCharacterSelect();
 }
 
 function logout(message = '') {
+  state.party = null;
+  ui.updatePartyState(null, [], null, null);
   disconnectSocket();
   authToken = '';
   currentAccount = null;
@@ -358,12 +405,26 @@ let lastFrame = performance.now();
 function updateNearbyNpc() {
   const me = getLocalPlayer();
   if (!me) {
-    if (state.nearNpc || state.nearDoor) {
+    if (state.nearNpc || state.nearDoor || state.nearDownedAlly) {
       state.nearNpc = null;
       state.nearDoor = null;
-      ui.updateNearbyInteractable({ npc: null, door: null });
+      state.nearDownedAlly = null;
+      ui.updateNearbyInteractable({ npc: null, door: null, downedAlly: null });
     }
     return;
+  }
+
+  let closestDowned = null;
+  let bestDownedDist = 110;
+  if (!me.dead && !me.downed && me.partyId) {
+    for (const p of state.players || []) {
+      if (p.id === me.id || !p.downed || p.partyId !== me.partyId) continue;
+      const dist = Math.hypot(me.x - p.x, me.y - p.y);
+      if (dist <= bestDownedDist) {
+        bestDownedDist = dist;
+        closestDowned = p;
+      }
+    }
   }
 
   let closestNpc = null;
@@ -393,11 +454,14 @@ function updateNearbyNpc() {
   const nextNpcId = closestNpc ? closestNpc.id : null;
   const prevDoorId = state.nearDoor ? state.nearDoor.id : null;
   const nextDoorId = closestDoor ? closestDoor.id : null;
+  const prevDownedId = state.nearDownedAlly ? state.nearDownedAlly.id : null;
+  const nextDownedId = closestDowned ? closestDowned.id : null;
 
-  if (prevNpcId !== nextNpcId || prevDoorId !== nextDoorId) {
+  if (prevNpcId !== nextNpcId || prevDoorId !== nextDoorId || prevDownedId !== nextDownedId) {
+    state.nearDownedAlly = closestDowned;
     state.nearNpc = closestNpc;
     state.nearDoor = closestDoor;
-    ui.updateNearbyInteractable({ npc: closestNpc, door: closestDoor });
+    ui.updateNearbyInteractable({ npc: closestNpc, door: closestDoor, downedAlly: closestDowned });
   }
 }
 
@@ -416,6 +480,7 @@ function loop(now) {
     questsList: state.questsList,
     itemsById: state.itemsById,
     worldAtlas: state.worldAtlas,
+    party: state.party,
     nearNpcId: state.nearNpc ? state.nearNpc.id : null,
     enemies: state.enemies,
     projectiles: state.projectiles,

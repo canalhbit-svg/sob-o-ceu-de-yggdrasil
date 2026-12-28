@@ -342,6 +342,23 @@
       </div>
     </header>
 
+    <!-- PAINEL COMPACTO DE GRUPO (ATÉ 5 COLEGAS · RECOLHÍVEL NO ANDROID) -->
+    <aside id="party-hud" class="hidden" aria-label="Grupo">
+      <div class="party-hud-head">
+        <button id="party-hud-toggle" type="button" class="party-hud-toggle">👥 Grupo (<span id="party-hud-count">1</span>/6) ▾</button>
+      </div>
+      <div id="party-hud-list" class="party-hud-list"></div>
+    </aside>
+
+    <!-- BANNER DE CONVITE DE GRUPO (30s) -->
+    <div id="party-invite-banner" class="hidden" role="dialog" aria-label="Convite de Grupo">
+      <div id="party-invite-text" class="party-invite-text">Aventureiro convidou você para um grupo.</div>
+      <div class="party-invite-actions">
+        <button id="btn-party-accept" type="button" class="primary-btn sm-btn">Aceitar</button>
+        <button id="btn-party-decline" type="button" class="ghost-btn sm-btn">Recusar</button>
+      </div>
+    </div>
+
     <!-- CANTO SUPERIOR DIREITO (ABAIXO DO MINIMAPA: STATUS DO MAPA + DOCK DE ÍCONES + MISSÃO) -->
     <aside id="top-right-hud">
       <div class="map-status-strip">
@@ -369,6 +386,10 @@
         <button id="btn-open-journal" type="button" class="dock-btn" title="Diário de Missões (J)">
           <span class="dock-ico">📖</span>
           <small>J</small>
+        </button>
+        <button id="btn-open-party" type="button" class="dock-btn" title="Grupo / Party (P)">
+          <span class="dock-ico">👥</span>
+          <small>P</small>
         </button>
         <button id="btn-open-atlas" type="button" class="dock-btn" title="Atlas dos Reinos (M)">
           <span class="dock-ico">🗺</span>
@@ -403,11 +424,15 @@
     <aside id="chat-box" class="passive">
       <div class="chat-bar-head">
         <button id="chat-toggle" type="button" title="Minimizar ou Expandir Chat">💬 Chat</button>
+        <div class="chat-channel-toggle" role="group" aria-label="Canal de Chat">
+          <button id="chat-chan-global" type="button" class="chan-btn active">Global</button>
+          <button id="chat-chan-party" type="button" class="chan-btn">Grupo</button>
+        </div>
       </div>
       <div id="chat-body">
         <ul id="chat-log"></ul>
         <form id="chat-form">
-          <input id="chat-input" maxlength="180" placeholder="Enter para falar ou /ceu 1, 2, 3" autocomplete="off">
+          <input id="chat-input" maxlength="180" placeholder="Enter p/ falar, /p msg ou /grupo Nome" autocomplete="off">
           <button type="submit">Enviar</button>
         </form>
       </div>
@@ -527,6 +552,27 @@
             <button id="journal-tab-side" type="button" class="tab-btn">◆ Side Quests</button>
           </div>
           <div id="journal-list" class="journal-list"></div>
+        </div>
+      </section>
+
+      <section id="panel-party" class="game-panel hidden" aria-label="Grupo de Aventureiros">
+        <div class="panel-header">
+          <div>
+            <h2>Grupo de Aventureiros</h2>
+            <small id="party-modal-summary" class="panel-sub-inline">Até 6 jogadores · XP e Ouro compartilhados com bônus</small>
+          </div>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <form id="party-invite-form" class="party-invite-form">
+            <input id="party-invite-input" maxlength="20" placeholder="Nome do jogador para convidar (ou clique no herói no mapa)">
+            <button type="submit" class="primary-btn sm-btn">Convidar</button>
+          </form>
+          <h3 class="panel-subtitle">Membros do Grupo (<span id="party-modal-count">0</span>/6)</h3>
+          <div id="party-members-list" class="party-modal-list"></div>
+          <div id="party-modal-actions" class="party-modal-actions"></div>
+          <h3 class="panel-subtitle">Aventureiros neste Mapa (1 clique para convidar)</h3>
+          <div id="party-nearby-list" class="party-modal-list"></div>
         </div>
       </section>
 

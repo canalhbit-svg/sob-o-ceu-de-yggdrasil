@@ -228,8 +228,22 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
     return hits;
   }
 
+  function getSupportTargets(world, caster, radius) {
+    const inMap = world.getPlayersInMapObjects(caster.mapId);
+    const casterInParty = world.partyManager && Boolean(world.partyManager.getPartyOf(caster.socketId));
+    return inMap.filter((ally) => {
+      if (ally.dead || ally.downed) return false;
+      if (Math.hypot(ally.x - caster.x, ally.y - caster.y) > radius) return false;
+      if (ally.socketId === caster.socketId) return true;
+      if (casterInParty) {
+        return world.partyManager.areAllies(caster.socketId, ally.socketId);
+      }
+      return true;
+    });
+  }
+
   function performBasicAttack(world, socket, player, now) {
-    if (player.dead) return;
+    if (player.dead || player.downed) return;
     const map = world.mapsManager.getMap(player.mapId);
     if (map && map.safeZone) {
       socket?.emit('errorMsg', 'Combate bloqueado em Zona Segura! Viaje para o Cabo dos Naufrágios.');
@@ -335,7 +349,7 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
   }
 
   function useHotbarSkill(world, socket, player, slotIndex, now) {
-    if (player.dead) {
+    if (player.dead || player.downed) {
       socket.emit('errorMsg', 'Você está caído e não pode usar habilidades.');
       return false;
     }
@@ -427,10 +441,8 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
             radius: skill.allyHealRadius,
             color: '#fde047'
           });
-          for (const ally of world.getPlayersInMapObjects(player.mapId)) {
-            if (!ally.dead && Math.hypot(ally.x - player.x, ally.y - player.y) <= skill.allyHealRadius) {
-              world.healPlayer(ally, skill.curaAliados + Math.round(scaleBonus * 0.6));
-            }
+          for (const ally of getSupportTargets(world, player, skill.allyHealRadius)) {
+            world.healPlayer(ally, skill.curaAliados + Math.round(scaleBonus * 0.6));
           }
         }
         break;
@@ -561,10 +573,8 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
           radius,
           color: skill.cor || '#4ade80'
         });
-        for (const ally of world.getPlayersInMapObjects(player.mapId)) {
-          if (!ally.dead && Math.hypot(ally.x - player.x, ally.y - player.y) <= radius) {
-            world.healPlayer(ally, skillHeal);
-          }
+        for (const ally of getSupportTargets(world, player, radius)) {
+          world.healPlayer(ally, skillHeal);
         }
         break;
       }
@@ -586,12 +596,10 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
             radius: skill.allyRadius,
             color: skill.cor || '#f0abfc'
           });
-          for (const ally of world.getPlayersInMapObjects(player.mapId)) {
-            if (!ally.dead && Math.hypot(ally.x - player.x, ally.y - player.y) <= skill.allyRadius) {
-              if (!ally.buffs) ally.buffs = {};
-              ally.buffs[skill.id] = { ...buffData };
-              world.emitFloatingText(ally.mapId, ally.x, ally.y - 24, 'FORTALECIDO!', skill.cor || '#f0abfc', 'buff');
-            }
+          for (const ally of getSupportTargets(world, player, skill.allyRadius)) {
+            if (!ally.buffs) ally.buffs = {};
+            ally.buffs[skill.id] = { ...buffData };
+            world.emitFloatingText(ally.mapId, ally.x, ally.y - 24, 'FORTALECIDO!', skill.cor || '#f0abfc', 'buff');
           }
         } else {
           if (!player.buffs) player.buffs = {};

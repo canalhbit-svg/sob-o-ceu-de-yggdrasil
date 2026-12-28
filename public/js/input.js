@@ -100,6 +100,11 @@ export class InputController {
         this.onTogglePanel?.('journal');
         return;
       }
+      if (e.code === 'KeyP') {
+        e.preventDefault();
+        this.onTogglePanel?.('party');
+        return;
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();

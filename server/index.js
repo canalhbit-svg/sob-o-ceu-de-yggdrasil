@@ -17,6 +17,7 @@ const { createInventorySystem } = require('./inventory');
 const { createCombatSystem } = require('./combat');
 const { createQuestSystem } = require('./quests');
 const { createShopSystem } = require('./shop');
+const { PartyManager, MAX_PARTY_SIZE } = require('./partyManager');
 const { WorldEngine, xpForNextLevel } = require('./world');
 const visualGenerator = require('./visualGenerator');
 
@@ -196,6 +197,11 @@ function createRuntimePlayer(socketId, character) {
     y,
     facing: Math.PI / 2,
     dead: false,
+    downed: false,
+    downedUntil: 0,
+    revivingTargetId: null,
+    reviveStartAt: 0,
+    reviveDoneAt: 0,
     respawnAt: 0,
     invulnUntil: 0,
     attributes: character.attributes,
@@ -269,6 +275,13 @@ function serializePlayer(p, now = Date.now()) {
     y: round1(p.y),
     facing: round1(p.facing),
     dead: Boolean(p.dead),
+    downed: Boolean(p.downed),
+    downedMs: p.downed ? Math.max(0, (p.downedUntil || 0) - now) : 0,
+    reviveProgress:
+      p.revivingTargetId && p.reviveDoneAt > p.reviveStartAt
+        ? Math.max(0, Math.min(1, (now - p.reviveStartAt) / (p.reviveDoneAt - p.reviveStartAt)))
+        : 0,
+    partyId: partyManager ? partyManager.getPartyId(p.socketId) : null,
     respawnMs: p.dead ? Math.max(0, p.respawnAt - now) : 0,
     swingMs: Math.max(0, (p.swingUntil || 0) - now),
     buffed: hasBuff,
@@ -488,6 +501,12 @@ app.post('/api/characters/generate-visual', requireJwt, async (req, res) => {
 });
 
 // ================= WORLD & SOCKET.IO =================
+const partyManager = new PartyManager({
+  io,
+  activePlayers,
+  mapsManager
+});
+
 const world = new WorldEngine({
   io,
   database,
@@ -495,6 +514,7 @@ const world = new WorldEngine({
   inventorySystem,
   combatSystem,
   questSystem,
+  partyManager,
   getNpcsInMap,
   enemiesById: ENEMIES_BY_ID,
   itemsById: ITEMS_BY_ID,
@@ -893,6 +913,53 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('party:invite', (payload) => {
+    const res = partyManager.invitePlayer(socket.id, payload || {});
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+    socket.emit('chat', { system: true, text: `Convite de grupo enviado para ${res.targetName} (expira em 30s).` });
+  });
+
+  socket.on('party:respond', (payload) => {
+    const res = partyManager.respondInvite(
+      socket.id,
+      payload && payload.inviteId,
+      Boolean(payload && payload.accept)
+    );
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+    }
+  });
+
+  socket.on('party:leave', () => {
+    const res = partyManager.leaveParty(socket.id);
+    if (!res.ok) socket.emit('errorMsg', res.error);
+  });
+
+  socket.on('party:kick', (payload) => {
+    const res = partyManager.kickMember(socket.id, payload && payload.targetSocketId);
+    if (!res.ok) socket.emit('errorMsg', res.error);
+  });
+
+  socket.on('party:promote', (payload) => {
+    const res = partyManager.promoteMember(socket.id, payload && payload.targetSocketId);
+    if (!res.ok) socket.emit('errorMsg', res.error);
+  });
+
+  socket.on('party:reviveStart', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const res = world.startRevive(player, payload && payload.targetSocketId, Date.now());
+    if (!res.ok) socket.emit('errorMsg', res.error);
+  });
+
+  socket.on('party:reviveCancel', () => {
+    const player = activePlayers.get(socket.id);
+    if (player) world.cancelRevive(player);
+  });
+
   socket.on('chat', (rawText) => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
@@ -908,11 +975,24 @@ io.on('connection', (socket) => {
         socket.emit('devMode:toggle');
         return;
       }
+      const partyChatMatch = text.match(/^\/p\s+(.+)$/i);
+      if (partyChatMatch) {
+        const res = partyManager.sendPartyChat(socket.id, partyChatMatch[1].trim());
+        if (!res.ok) socket.emit('errorMsg', res.error);
+        return;
+      }
+      const groupInvMatch = text.match(/^\/(?:grupo|party)\s+(.+)$/i);
+      if (groupInvMatch) {
+        const res = partyManager.invitePlayer(socket.id, { targetName: groupInvMatch[1].trim() });
+        if (!res.ok) socket.emit('errorMsg', res.error);
+        else socket.emit('chat', { system: true, text: `Convite de grupo enviado para ${res.targetName} (expira em 30s).` });
+        return;
+      }
       const match = text.match(/^\/ceu\s+([123])$/i);
       if (!match) {
         socket.emit('chat', {
           system: true,
-          text: 'Comando inválido. Use /ceu 1, /ceu 2, /ceu 3 ou /dev.'
+          text: 'Comando inválido. Use /ceu 1|2|3, /grupo <Nome>, /p <mensagem> ou /dev.'
         });
         return;
       }
@@ -939,6 +1019,7 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
+    partyManager.handleDisconnect(socket.id);
     savePlayerSafe(player);
     world.removePlayerEntities(socket.id);
     activePlayers.delete(socket.id);

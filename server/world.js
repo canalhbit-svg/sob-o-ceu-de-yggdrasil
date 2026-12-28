@@ -3,6 +3,9 @@
 const PLAYER_RADIUS = 15;
 const ENEMY_RADIUS = 17;
 const PLAYER_RESPAWN_MS = 3500;
+const DOWNED_DURATION_MS = 15000;
+const REVIVE_CHANNEL_MS = 2000;
+const REVIVE_RANGE = 110;
 const TICK_MS = 50;
 
 function round1(n) {
@@ -21,6 +24,7 @@ class WorldEngine {
     inventorySystem,
     combatSystem,
     questSystem,
+    partyManager,
     getNpcsInMap,
     enemiesById,
     itemsById,
@@ -34,6 +38,7 @@ class WorldEngine {
     this.inventorySystem = inventorySystem;
     this.combatSystem = combatSystem;
     this.questSystem = questSystem;
+    this.partyManager = partyManager || null;
     this.getNpcsInMap = getNpcsInMap;
     this.enemiesById = enemiesById;
     this.itemsById = itemsById;
@@ -48,6 +53,7 @@ class WorldEngine {
     this.pendingTelegraphs = [];
     this.entitySeq = 1;
     this.lastTickAt = Date.now();
+    this.lastPartySyncAt = 0;
 
     this.initEnemies();
   }
@@ -90,6 +96,7 @@ class WorldEngine {
           facing: Math.PI,
           hp: scaledHp,
           maxHp: scaledHp,
+          baseMaxHp: scaledHp,
           dano: scaledDmg,
           velocidade: def.velocidade,
           alcance: def.alcance || 44,
@@ -270,32 +277,38 @@ class WorldEngine {
     return gainedXp;
   }
 
-  awardXpAndLoot(player, enemy, isKiller, now) {
+  awardXpAndLoot(player, enemy, isKiller, now, { partyMult = 1, sharedPartyGold = 0, shareQuestOnly = false } = {}) {
     if (!player || !this.activePlayers.has(player.socketId)) return;
 
-    const baseXp = isKiller ? enemy.xp : Math.round(enemy.xp * 0.55);
-    const gainedXp = this.grantXp(player, baseXp, now, { applyMultiplier: true });
+    const baseXp = isKiller ? enemy.xp : Math.round(enemy.xp * (partyMult > 1 ? 0.85 : 0.55));
+    const gainedXp = this.grantXp(player, Math.round(baseXp * partyMult), now, { applyMultiplier: true });
 
     const sock = this.io.sockets.sockets.get(player.socketId);
     if (this.questSystem) {
       this.questSystem.onEnemyKilled(player, enemy.templateId, { socket: sock });
     }
 
-    if (isKiller) {
-      const goldDrop =
-        enemy.goldMin + Math.floor(Math.random() * Math.max(1, enemy.goldMax - enemy.goldMin + 1));
+    if (isKiller || sharedPartyGold > 0) {
+      const goldDrop = sharedPartyGold > 0
+        ? sharedPartyGold
+        : Math.round(
+            (enemy.goldMin + Math.floor(Math.random() * Math.max(1, enemy.goldMax - enemy.goldMin + 1))) *
+              partyMult
+          );
       player.gold += goldDrop;
       this.emitFloatingText(player.mapId, player.x + 14, player.y - 14, `+${goldDrop} Ouro`, '#facc15', 'gold');
 
       const droppedNames = [];
-      for (const entry of enemy.lootTable || []) {
-        if (Math.random() <= entry.chance) {
-          const item = this.itemsById[entry.itemId];
-          if (!item) continue;
-          if (this.inventorySystem.addItemToInventory(player, item.id)) {
-            droppedNames.push(item.nome);
-          } else if (sock) {
-            sock.emit('errorMsg', `Mochila cheia! Não foi possível coletar ${item.nome}.`);
+      if (isKiller && !shareQuestOnly) {
+        for (const entry of enemy.lootTable || []) {
+          if (Math.random() <= entry.chance) {
+            const item = this.itemsById[entry.itemId];
+            if (!item) continue;
+            if (this.inventorySystem.addItemToInventory(player, item.id)) {
+              droppedNames.push(item.nome);
+            } else if (sock) {
+              sock.emit('errorMsg', `Mochila cheia! Não foi possível coletar ${item.nome}.`);
+            }
           }
         }
       }
@@ -308,9 +321,10 @@ class WorldEngine {
         const dropText = droppedNames.length
           ? ` e obteve: ${droppedNames.join(', ')}!`
           : '.';
+        const bonusNote = partyMult > 1 ? ` (Bônus Grupo +${Math.round((partyMult - 1) * 100)}%)` : '';
         sock.emit('chat', {
           system: true,
-          text: `Você derrotou ${enemy.nome} (+${gainedXp} XP, +${goldDrop} Ouro)${dropText}`
+          text: `${isKiller ? 'Você derrotou' : 'O grupo derrotou'} ${enemy.nome} (+${gainedXp} XP, +${goldDrop} Ouro${bonusNote})${dropText}`
         });
       }
     }
@@ -322,6 +336,32 @@ class WorldEngine {
     Promise.resolve(this.database.saveCharacterState(player)).catch((err) => {
       console.error('Erro ao salvar personagem após combate:', err.message);
     });
+  }
+
+  startRevive(reviver, targetSocketId, now = Date.now()) {
+    if (!reviver || reviver.dead || reviver.downed) return { ok: false, error: 'Você não pode reviver agora.' };
+    const target = this.activePlayers.get(targetSocketId);
+    if (!target || !target.downed || target.mapId !== reviver.mapId) {
+      return { ok: false, error: 'Aliado caído não encontrado neste mapa.' };
+    }
+    if (this.partyManager && !this.partyManager.areAllies(reviver.socketId, target.socketId)) {
+      return { ok: false, error: 'Você só pode reviver membros do seu grupo.' };
+    }
+    if (Math.hypot(reviver.x - target.x, reviver.y - target.y) > REVIVE_RANGE) {
+      return { ok: false, error: 'Aproxime-se mais do aliado caído para revivê-lo.' };
+    }
+    reviver.revivingTargetId = target.socketId;
+    reviver.reviveStartAt = now;
+    reviver.reviveDoneAt = now + REVIVE_CHANNEL_MS;
+    this.emitFloatingText(reviver.mapId, target.x, target.y - 36, 'REVIVENDO...', '#22d3ee', 'heal');
+    return { ok: true, targetName: target.name };
+  }
+
+  cancelRevive(reviver) {
+    if (!reviver) return;
+    reviver.revivingTargetId = null;
+    reviver.reviveStartAt = 0;
+    reviver.reviveDoneAt = 0;
   }
 
   getEnemyCurseMultiplier(enemy, now) {
@@ -417,14 +457,40 @@ class WorldEngine {
       enemy.stunnedUntil = 0;
       enemy.rootedUntil = 0;
 
+      const rewarded = new Set();
       if (attacker) {
-        this.awardXpAndLoot(attacker, enemy, true, now);
+        const partyMembersHere = this.partyManager
+          ? this.partyManager.getPartyMembersInMap(attacker.socketId, enemy.mapId)
+          : [attacker];
+        const partyMult = this.partyManager
+          ? this.partyManager.getPartyBonusMultiplier(partyMembersHere.length)
+          : 1.0;
+
+        if (partyMembersHere.length >= 2) {
+          const rawTotalGold = Math.round(
+            (enemy.goldMin + Math.floor(Math.random() * Math.max(1, enemy.goldMax - enemy.goldMin + 1))) *
+              partyMult
+          );
+          const goldPerMember = Math.max(1, Math.round(rawTotalGold / partyMembersHere.length));
+          for (const member of partyMembersHere) {
+            rewarded.add(member.socketId);
+            const isKiller = member.socketId === attacker.socketId;
+            this.awardXpAndLoot(member, enemy, isKiller, now, {
+              partyMult,
+              sharedPartyGold: goldPerMember
+            });
+          }
+        } else {
+          rewarded.add(attacker.socketId);
+          this.awardXpAndLoot(attacker, enemy, true, now);
+        }
       }
       for (const [contribId, hitAt] of enemy.contributors.entries()) {
-        if (attacker && contribId === attacker.socketId) continue;
+        if (rewarded.has(contribId)) continue;
         if (now - hitAt > 10000) continue;
         const ally = this.activePlayers.get(contribId);
         if (ally && ally.mapId === enemy.mapId) {
+          rewarded.add(contribId);
           this.awardXpAndLoot(ally, enemy, false, now);
         }
       }
@@ -433,7 +499,7 @@ class WorldEngine {
   }
 
   damagePlayer(player, enemy, rawDamage, now) {
-    if (!player || player.dead || now < (player.invulnUntil || 0)) return;
+    if (!player || player.dead || player.downed || now < (player.invulnUntil || 0)) return;
     const mods = this.combatSystem.getPlayerCombatModifiers(player, now);
     const def = (player.stats && player.stats.def) || 0;
     const armorFactor = 100 / (100 + def * 5);
@@ -449,7 +515,31 @@ class WorldEngine {
     this.mapsManager.moveEntity(player, (dx / dist) * 10, (dy / dist) * 10, PLAYER_RADIUS);
 
     if (player.hp <= 0) {
+      this.cancelRevive(player);
+      const standingAllies = this.partyManager
+        ? this.partyManager
+            .getPartyMembersInMap(player.socketId, player.mapId)
+            .filter((m) => m.socketId !== player.socketId && !m.dead && !m.downed)
+        : [];
+
+      if (standingAllies.length > 0) {
+        player.downed = true;
+        player.downedUntil = now + DOWNED_DURATION_MS;
+        player.input = { up: false, down: false, left: false, right: false };
+        this.emitFloatingText(player.mapId, player.x, player.y - 38, '🆘 CAÍDO! (15s)', '#f87171', 'hurt');
+        const pid = this.partyManager.getPartyId(player.socketId);
+        if (pid) {
+          this.partyManager.emitPartySystemMessage(
+            pid,
+            `🆘 ${player.name} caiu! Aproxime-se e aperte F (ou Reviver) por 2s para reerguê-lo antes de 15s!`
+          );
+          this.partyManager.broadcastPartyUpdate(pid, now);
+        }
+        return;
+      }
+
       player.dead = true;
+      player.downed = false;
       player.respawnAt = now + PLAYER_RESPAWN_MS;
       player.input = { up: false, down: false, left: false, right: false };
       this.io.emit('chat', {
@@ -484,6 +574,8 @@ class WorldEngine {
       if (player.dead) {
         if (now >= player.respawnAt) {
           player.dead = false;
+          player.downed = false;
+          player.downedUntil = 0;
           player.hp = player.maxHp;
           player.mp = player.maxMp;
           player.invulnUntil = now + 1500;
@@ -511,6 +603,47 @@ class WorldEngine {
           }
         }
         continue;
+      }
+
+      if (player.downed) {
+        if (now >= (player.downedUntil || 0)) {
+          player.downed = false;
+          player.downedUntil = 0;
+          player.dead = true;
+          player.respawnAt = now + PLAYER_RESPAWN_MS;
+          this.io.emit('chat', {
+            system: true,
+            text: `${player.name} não foi socorrido a tempo e despertará em Porto Valenmar.`
+          });
+        }
+        continue;
+      }
+
+      // Check active revive channel (~2s)
+      if (player.revivingTargetId) {
+        const target = this.activePlayers.get(player.revivingTargetId);
+        if (!target || !target.downed || target.mapId !== player.mapId || Math.hypot(player.x - target.x, player.y - target.y) > REVIVE_RANGE) {
+          this.cancelRevive(player);
+        } else if (now >= (player.reviveDoneAt || 0)) {
+          this.cancelRevive(player);
+          target.downed = false;
+          target.downedUntil = 0;
+          target.hp = Math.max(1, Math.round(target.maxHp * 0.30));
+          target.invulnUntil = now + 2200;
+          this.emitVfx(target.mapId, {
+            type: 'ring',
+            x: round1(target.x),
+            y: round1(target.y),
+            radius: 56,
+            color: '#4ade80'
+          });
+          this.emitFloatingText(target.mapId, target.x, target.y - 34, '✦ REVIVIDO!', '#4ade80', 'heal');
+          const pid = this.partyManager ? this.partyManager.getPartyId(player.socketId) : null;
+          if (pid) {
+            this.partyManager.emitPartySystemMessage(pid, `✦ ${player.name} reviveu ${target.name} com 30% de HP!`);
+            this.partyManager.broadcastPartyUpdate(pid, now);
+          }
+        }
       }
 
       // Passive HP regen (only out of combat or in safeZone) and passive MP regen
@@ -684,10 +817,27 @@ class WorldEngine {
       }
     }
 
-    // 5. Enemy AI (only in non-safeZone maps)
+    // 5. Enemy AI (only in non-safeZone maps) + Dynamic Boss Party Scaling
+    const mapPlayerCounts = new Map();
+    for (const p of this.activePlayers.values()) {
+      if (!p.dead) mapPlayerCounts.set(p.mapId, (mapPlayerCounts.get(p.mapId) || 0) + 1);
+    }
+
     for (const enemy of this.enemies) {
       const map = this.mapsManager.getMap(enemy.mapId);
       if (!map || map.safeZone) continue;
+
+      // Dynamic Party Scaling (+20% maxHP per active player beyond 2) for Muito Difícil / Quase Impossível
+      if (enemy.alive && (enemy.difficulty === 'muito_dificil' || enemy.difficulty === 'quase_impossivel')) {
+        const playersHere = mapPlayerCounts.get(enemy.mapId) || 1;
+        const extra = Math.max(0, Math.min(4, playersHere - 2));
+        const desiredMax = Math.round((enemy.baseMaxHp || enemy.maxHp) * (1 + extra * 0.20));
+        if (desiredMax !== enemy.maxHp) {
+          const ratio = enemy.hp / Math.max(1, enemy.maxHp);
+          enemy.maxHp = desiredMax;
+          enemy.hp = Math.max(1, Math.min(desiredMax, Math.round(desiredMax * ratio)));
+        }
+      }
 
       if (!enemy.alive) {
         if (now >= enemy.respawnAt) {
@@ -711,7 +861,7 @@ class WorldEngine {
       let target = null;
       let bestDist = Infinity;
       for (const p of this.activePlayers.values()) {
-        if (p.dead || p.mapId !== enemy.mapId) continue;
+        if (p.dead || p.downed || p.mapId !== enemy.mapId) continue;
         const dist = Math.hypot(p.x - enemy.x, p.y - enemy.y);
         if (dist <= enemy.agro && dist < bestDist) {
           bestDist = dist;
@@ -821,6 +971,12 @@ class WorldEngine {
           this.damagePlayer(p, caster, tg.damage, now);
         }
       }
+    }
+
+    // 5C. Periodic lightweight party HUD sync (every 500ms)
+    if (this.partyManager && now - this.lastPartySyncAt >= 500) {
+      this.lastPartySyncAt = now;
+      this.partyManager.syncAllParties(now);
     }
 
     // 6. Broadcast room-scoped state per map

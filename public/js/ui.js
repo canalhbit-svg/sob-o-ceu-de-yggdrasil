@@ -263,9 +263,32 @@ export class UIController {
       npc: document.getElementById('panel-npc'),
       shop: document.getElementById('panel-shop'),
       journal: document.getElementById('panel-journal'),
+      party: document.getElementById('panel-party'),
       atlas: document.getElementById('panel-atlas'),
       menu: document.getElementById('panel-menu')
     };
+    this.partyState = null;
+    this.playersInMap = [];
+    this.mySocketId = null;
+    this.currentMapId = null;
+    this.pendingInvite = null;
+    this.chatChannel = 'global';
+    this.partyHud = document.getElementById('party-hud');
+    this.partyHudToggle = document.getElementById('party-hud-toggle');
+    this.partyHudCount = document.getElementById('party-hud-count');
+    this.partyHudList = document.getElementById('party-hud-list');
+    this.partyInviteBanner = document.getElementById('party-invite-banner');
+    this.partyInviteText = document.getElementById('party-invite-text');
+    this.btnPartyAccept = document.getElementById('btn-party-accept');
+    this.btnPartyDecline = document.getElementById('btn-party-decline');
+    this.partyInviteForm = document.getElementById('party-invite-form');
+    this.partyInviteInput = document.getElementById('party-invite-input');
+    this.partyModalCount = document.getElementById('party-modal-count');
+    this.partyMembersList = document.getElementById('party-members-list');
+    this.partyModalActions = document.getElementById('party-modal-actions');
+    this.partyNearbyList = document.getElementById('party-nearby-list');
+    this.chatChanGlobal = document.getElementById('chat-chan-global');
+    this.chatChanParty = document.getElementById('chat-chan-party');
     this.journalMode = 'main';
     this.journalTabMain = document.getElementById('journal-tab-main');
     this.journalTabSide = document.getElementById('journal-tab-side');
@@ -425,7 +448,35 @@ export class UIController {
     document.getElementById('btn-open-skills').addEventListener('click', () => this.togglePanel('skills'));
     document.getElementById('btn-open-sheet').addEventListener('click', () => this.togglePanel('sheet'));
     document.getElementById('btn-open-journal')?.addEventListener('click', () => this.togglePanel('journal'));
+    document.getElementById('btn-open-party')?.addEventListener('click', () => this.togglePanel('party'));
     document.getElementById('btn-open-atlas')?.addEventListener('click', () => this.togglePanel('atlas'));
+
+    if (window.innerWidth <= 820) this.partyHud?.classList.add('collapsed');
+    this.partyHudToggle?.addEventListener('click', () => {
+      this.partyHud?.classList.toggle('collapsed');
+    });
+
+    this.btnPartyAccept?.addEventListener('click', () => {
+      if (!this.pendingInvite) return;
+      this.cb.onPartyRespond?.(this.pendingInvite.inviteId, true);
+      this.hidePartyInvite(this.pendingInvite.inviteId);
+    });
+    this.btnPartyDecline?.addEventListener('click', () => {
+      if (!this.pendingInvite) return;
+      this.cb.onPartyRespond?.(this.pendingInvite.inviteId, false);
+      this.hidePartyInvite(this.pendingInvite.inviteId);
+    });
+
+    this.partyInviteForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const targetName = this.partyInviteInput?.value.trim();
+      if (!targetName) return;
+      this.cb.onPartyInvite?.({ targetName });
+      if (this.partyInviteInput) this.partyInviteInput.value = '';
+    });
+
+    this.chatChanGlobal?.addEventListener('click', () => this.setChatChannel('global'));
+    this.chatChanParty?.addEventListener('click', () => this.setChatChannel('party'));
     document.getElementById('btn-open-menu')?.addEventListener('click', () => this.togglePanel('menu'));
 
     this.journalTabMain?.addEventListener('click', () => {
@@ -513,7 +564,8 @@ export class UIController {
         this.chatInput.blur();
         return;
       }
-      this.cb.onSendChat(text);
+      const outbound = this.chatChannel === 'party' && !text.startsWith('/') ? `/p ${text}` : text;
+      this.cb.onSendChat(outbound);
       this.chatInput.value = '';
       this.chatInput.blur();
     });
@@ -1353,7 +1405,155 @@ export class UIController {
     else if (this.activePanel === 'skills') this.renderSkillsPanel(this.lastPlayer);
     else if (this.activePanel === 'sheet') this.renderSheetPanel(this.lastPlayer);
     else if (this.activePanel === 'journal') this.renderJournalPanel(this.lastPlayer);
+    else if (this.activePanel === 'party') this.renderPartyPanel();
     else if (this.activePanel === 'shop') this.renderShopPanel();
+  }
+
+  setChatChannel(channel) {
+    this.chatChannel = channel === 'party' ? 'party' : 'global';
+    this.chatChanGlobal?.classList.toggle('active', this.chatChannel === 'global');
+    this.chatChanParty?.classList.toggle('active', this.chatChannel === 'party');
+    if (this.chatInput) {
+      this.chatInput.placeholder =
+        this.chatChannel === 'party'
+          ? 'Mensagem exclusiva do Grupo (/p)...'
+          : 'Enter p/ falar, /p msg ou /grupo Nome';
+    }
+  }
+
+  showPartyInvite(invite) {
+    this.pendingInvite = invite;
+    if (!this.partyInviteBanner || !this.partyInviteText) return;
+    this.partyInviteText.textContent = `👥 ${invite.fromName} (${invite.fromClass} Nv.${invite.fromLevel}) convidou você para o Grupo!`;
+    this.partyInviteBanner.classList.remove('hidden');
+  }
+
+  hidePartyInvite(inviteId) {
+    if (this.pendingInvite && inviteId && this.pendingInvite.inviteId !== inviteId) return;
+    this.pendingInvite = null;
+    this.partyInviteBanner?.classList.add('hidden');
+  }
+
+  updatePartyState(party, playersInMap, mySocketId, currentMapId) {
+    this.partyState = party || null;
+    if (Array.isArray(playersInMap)) this.playersInMap = playersInMap;
+    if (mySocketId) this.mySocketId = mySocketId;
+    if (currentMapId) this.currentMapId = currentMapId;
+    this.renderPartyHud();
+    if (this.activePanel === 'party') this.renderPartyPanel();
+  }
+
+  renderPartyHud() {
+    if (!this.partyHud || !this.partyHudList) return;
+    const party = this.partyState;
+    if (!party || !Array.isArray(party.members) || party.members.length <= 1) {
+      this.partyHud.classList.add('hidden');
+      return;
+    }
+
+    this.partyHud.classList.remove('hidden');
+    if (this.partyHudCount) this.partyHudCount.textContent = String(party.members.length);
+
+    const teammates = party.members.filter((m) => m.id !== this.mySocketId).slice(0, 5);
+    this.partyHudList.innerHTML = '';
+
+    for (const m of teammates) {
+      const hpPct = Math.max(0, Math.min(100, Math.round((m.hp / Math.max(1, m.maxHp)) * 100)));
+      const mpPct = Math.max(0, Math.min(100, Math.round((m.mp / Math.max(1, m.maxMp)) * 100)));
+      const otherMap = this.currentMapId && m.mapId !== this.currentMapId;
+      const portraitSrc = m.appearance?.portraitUrl || `/assets/sprites/classes/${m.classId}.png`;
+      const row = document.createElement('div');
+      row.className = `party-hud-row${m.downed ? ' downed' : ''}${m.dead ? ' dead' : ''}`;
+      row.innerHTML = `
+        <div class="ph-avatar">
+          <img src="${portraitSrc}" alt="" onerror="this.style.display='none'">
+          ${m.isLeader ? '<span class="ph-crown" title="Líder">👑</span>' : ''}
+        </div>
+        <div class="ph-info">
+          <div class="ph-top">
+            <span class="ph-name">${m.downed ? '🆘 ' : ''}${m.name}</span>
+            <span class="ph-lv">Nv.${m.level}</span>
+          </div>
+          <div class="ph-bar hp"><div style="width:${hpPct}%"></div></div>
+          <div class="ph-bar mp"><div style="width:${mpPct}%"></div></div>
+          ${otherMap ? `<div class="ph-map">📍 ${m.mapName}</div>` : m.downed ? `<div class="ph-downed">CAÍDO (${(m.downedMs / 1000).toFixed(0)}s)</div>` : ''}
+        </div>
+      `;
+      this.partyHudList.appendChild(row);
+    }
+  }
+
+  renderPartyPanel() {
+    if (!this.partyMembersList || !this.partyNearbyList) return;
+    const party = this.partyState;
+    const members = (party && party.members) || [];
+    const amLeader = Boolean(party && party.leaderId === this.mySocketId);
+
+    if (this.partyModalCount) this.partyModalCount.textContent = String(members.length);
+    this.partyMembersList.innerHTML = '';
+    this.partyModalActions.innerHTML = '';
+
+    if (members.length === 0) {
+      this.partyMembersList.innerHTML = '<div class="panel-note">Você ainda não está em um grupo. Convide até 5 amigos para bônus de até +20% de XP e Ouro!</div>';
+    } else {
+      for (const m of members) {
+        const card = document.createElement('div');
+        card.className = 'party-modal-row';
+        card.innerHTML = `
+          <div>
+            <strong>${m.isLeader ? '👑 ' : ''}${m.name}</strong>
+            <div class="sub">${m.className} · Nv.${m.level} · HP ${m.hp}/${m.maxHp} · 📍 ${m.mapName}${m.downed ? ' · 🆘 CAÍDO' : ''}</div>
+          </div>
+        `;
+        const btns = document.createElement('div');
+        btns.className = 'party-row-btns';
+        if (amLeader && m.id !== this.mySocketId) {
+          const promBtn = document.createElement('button');
+          promBtn.type = 'button';
+          promBtn.className = 'ghost-btn sm-btn';
+          promBtn.textContent = '👑 Promover';
+          promBtn.addEventListener('click', () => this.cb.onPartyPromote?.(m.id));
+          btns.appendChild(promBtn);
+
+          const kickBtn = document.createElement('button');
+          kickBtn.type = 'button';
+          kickBtn.className = 'ghost-btn sm-btn danger-btn';
+          kickBtn.textContent = 'Expulsar';
+          kickBtn.addEventListener('click', () => this.cb.onPartyKick?.(m.id));
+          btns.appendChild(kickBtn);
+        }
+        card.appendChild(btns);
+        this.partyMembersList.appendChild(card);
+      }
+
+      const leaveBtn = document.createElement('button');
+      leaveBtn.type = 'button';
+      leaveBtn.className = 'ghost-btn danger-btn';
+      leaveBtn.textContent = 'Sair do Grupo';
+      leaveBtn.addEventListener('click', () => this.cb.onPartyLeave?.());
+      this.partyModalActions.appendChild(leaveBtn);
+    }
+
+    // Online players in current map for 1-click invite
+    const memberIds = new Set(members.map((m) => m.id));
+    const others = (this.playersInMap || []).filter((p) => p.id !== this.mySocketId && !memberIds.has(p.id));
+    this.partyNearbyList.innerHTML = '';
+    if (others.length === 0) {
+      this.partyNearbyList.innerHTML = '<div class="panel-note">Nenhum outro jogador disponível neste mapa agora. Você também pode convidar por nome acima ou com /grupo Nome.</div>';
+    } else {
+      for (const p of others) {
+        const row = document.createElement('div');
+        row.className = 'party-modal-row';
+        row.innerHTML = `<div><strong>${p.name}</strong><div class="sub">${p.className} · Nv.${p.level}</div></div>`;
+        const invBtn = document.createElement('button');
+        invBtn.type = 'button';
+        invBtn.className = 'primary-btn sm-btn';
+        invBtn.textContent = '+ Convidar';
+        invBtn.addEventListener('click', () => this.cb.onPartyInvite?.({ targetSocketId: p.id }));
+        row.appendChild(invBtn);
+        this.partyNearbyList.appendChild(row);
+      }
+    }
   }
 
   diffBadgeHtml(difficulty) {
@@ -1577,7 +1777,13 @@ export class UIController {
     }
   }
 
-  updateNearbyInteractable({ npc, door }) {
+  updateNearbyInteractable({ npc, door, downedAlly }) {
+    if (downedAlly) {
+      this.npcInteractHint.textContent = `🆘 Aperte F ou toque em Reviver — ${downedAlly.name} (2s)`;
+      if (this.btnInteract) this.btnInteract.innerHTML = 'REVIVER <small>[F]</small>';
+      this.npcInteractBar.classList.remove('hidden');
+      return;
+    }
     if (npc) {
       this.npcInteractHint.textContent = `Aperte F ou toque em Conversar — ${npc.nome}`;
       if (this.btnInteract) this.btnInteract.innerHTML = 'CONVERSAR <small>[F]</small>';
@@ -2162,7 +2368,18 @@ export class UIController {
 
   appendChat(msg) {
     const li = document.createElement('li');
-    if (msg.system) {
+    if (msg.party) {
+      li.className = msg.system ? 'party system' : 'party';
+      if (msg.system) {
+        li.textContent = `[Grupo] ${msg.text}`;
+      } else {
+        const tag = document.createElement('strong');
+        tag.textContent = `[Grupo] ${msg.name}: `;
+        tag.style.color = '#22d3ee';
+        li.appendChild(tag);
+        li.appendChild(document.createTextNode(msg.text));
+      }
+    } else if (msg.system) {
       li.className = 'system';
       li.textContent = msg.text;
     } else {

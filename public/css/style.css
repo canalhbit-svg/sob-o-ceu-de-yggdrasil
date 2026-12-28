@@ -1027,6 +1027,267 @@ body.screen-game #game-screen {
   color: #cbd5e1;
 }
 
+/* ================= PARTY HUD (COMPACT, UP TO 5 TEAMMATES), INVITE BANNER & MODAL ================= */
+#party-hud {
+  position: fixed;
+  top: 108px;
+  left: 12px;
+  width: 214px;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: auto;
+}
+
+.party-hud-toggle {
+  width: 100%;
+  text-align: left;
+  padding: 4px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 164, 93, 0.52);
+  background: rgba(15, 18, 28, 0.82);
+  backdrop-filter: blur(6px);
+  color: #67e8f9;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+#party-hud.collapsed .party-hud-list {
+  display: none;
+}
+
+.party-hud-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.party-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  border: 1px solid rgba(34, 211, 238, 0.36);
+  background: rgba(15, 18, 28, 0.80);
+  backdrop-filter: blur(6px);
+}
+
+.party-hud-row.downed {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.55);
+}
+
+.party-hud-row.dead {
+  opacity: 0.55;
+}
+
+.ph-avatar {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(200, 164, 93, 0.6);
+  background: rgba(11, 17, 32, 0.92);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ph-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ph-crown {
+  position: absolute;
+  top: -3px;
+  right: -2px;
+  font-size: 10px;
+}
+
+.ph-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ph-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+}
+
+.ph-name {
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ph-lv {
+  color: #facc15;
+  font-weight: 800;
+  font-size: 9.5px;
+  flex-shrink: 0;
+}
+
+.ph-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.88);
+  overflow: hidden;
+}
+
+.ph-bar.hp > div { height: 100%; background: linear-gradient(90deg, #dc2626, #f87171); }
+.ph-bar.mp > div { height: 100%; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+
+.ph-map {
+  font-size: 9px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ph-downed {
+  font-size: 9px;
+  font-weight: 800;
+  color: #fca5a5;
+}
+
+#party-invite-banner {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(390px, 92vw);
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #22d3ee;
+  background: rgba(15, 18, 28, 0.94);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.party-invite-text {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #cffafe;
+  text-align: center;
+}
+
+.party-invite-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sm-btn {
+  padding: 6px 10px !important;
+  font-size: 11.5px !important;
+  margin-top: 0 !important;
+  width: auto !important;
+}
+
+.party-invite-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.party-invite-form input {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(200, 162, 83, 0.4);
+  background: rgba(11, 17, 32, 0.86);
+  color: #f8fafc;
+  font-size: 12.5px;
+}
+
+.party-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.party-modal-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(200, 162, 83, 0.28);
+  background: rgba(11, 17, 32, 0.82);
+  font-size: 12px;
+}
+
+.party-modal-row .sub {
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.party-row-btns {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.party-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.chat-channel-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.chan-btn {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(200, 164, 93, 0.35);
+  background: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chan-btn.active {
+  border-color: #22d3ee;
+  color: #cffafe;
+  background: rgba(34, 211, 238, 0.22);
+}
+
+#chat-log li.party {
+  color: #67e8f9;
+}
+
+@media (max-width: 820px) {
+  #party-hud {
+    top: 96px;
+    width: 178px;
+  }
+}
+
 .atlas-map-wrap {
   width: 100%;
   height: 250px;
