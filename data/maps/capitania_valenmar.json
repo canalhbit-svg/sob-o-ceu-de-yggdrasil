@@ -1,0 +1,50 @@
+{
+  "id": "capitania_valenmar",
+  "nome": "Capitania do Porto",
+  "subtitulo": "Quartel-General Marítimo e Sala Cartográfica",
+  "theme": "capitania",
+  "safeZone": true,
+  "isInterior": true,
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/capitania_valenmar.jpg",
+  "spawn": { "x": 800, "y": 660 },
+  "colliders": [
+    { "x": 0, "y": 0, "w": 1600, "h": 160, "label": "Parede Norte e Vitrais" },
+    { "x": 0, "y": 0, "w": 135, "h": 900, "label": "Estantes Náuticas Oeste" },
+    { "x": 1465, "y": 0, "w": 135, "h": 900, "label": "Estantes Náuticas Leste" },
+    { "x": 0, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Esquerda" },
+    { "x": 915, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Direita" },
+    { "x": 635, "y": 160, "w": 330, "h": 130, "label": "Escrivaninha do Almirante" },
+    { "x": 665, "y": 395, "w": 270, "h": 150, "label": "Mesa do Mapa-Múndi" }
+  ],
+  "portals": [
+    {
+      "id": "porta_sair_capitania",
+      "type": "door",
+      "label": "Sair para Porto Valenmar",
+      "x": 720,
+      "y": 815,
+      "w": 160,
+      "h": 65,
+      "targetMapId": "porto_valenmar",
+      "targetX": 1432,
+      "targetY": 236,
+      "color": "#38bdf8"
+    }
+  ],
+  "decoracoes": {
+    "vitrais": [
+      { "x": 410, "y": 120, "w": 150, "h": 340, "color": "rgba(254, 243, 199, 0.22)" },
+      { "x": 800, "y": 120, "w": 180, "h": 360, "color": "rgba(186, 230, 253, 0.24)" },
+      { "x": 1190, "y": 120, "w": 150, "h": 340, "color": "rgba(254, 243, 199, 0.22)" }
+    ],
+    "lustres": [
+      { "x": 455, "y": 420 },
+      { "x": 1145, "y": 420 }
+    ],
+    "postes": []
+  },
+  "waterZones": [],
+  "animatedProps": []
+}

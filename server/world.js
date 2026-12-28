@@ -20,6 +20,8 @@ class WorldEngine {
     mapsManager,
     inventorySystem,
     combatSystem,
+    questSystem,
+    getNpcsInMap,
     enemiesById,
     itemsById,
     activePlayers,
@@ -31,6 +33,8 @@ class WorldEngine {
     this.mapsManager = mapsManager;
     this.inventorySystem = inventorySystem;
     this.combatSystem = combatSystem;
+    this.questSystem = questSystem;
+    this.getNpcsInMap = getNpcsInMap;
     this.enemiesById = enemiesById;
     this.itemsById = itemsById;
     this.activePlayers = activePlayers;
@@ -126,12 +130,22 @@ class WorldEngine {
   }
 
   spawnProjectile(proj) {
+    const inferredVisual =
+      proj.visualType ||
+      (proj.kind === 'arrow'
+        ? 'arrow'
+        : proj.kind === 'rune_bolt'
+          ? 'runic_bolt'
+          : proj.kind === 'fireball'
+            ? 'fireball'
+            : 'arcane_bolt');
     this.projectiles.push({
       id: this.nextId('proj'),
       startX: proj.x,
       startY: proj.y,
       vx: Math.cos(proj.angle) * proj.speed,
       vy: Math.sin(proj.angle) * proj.speed,
+      visualType: inferredVisual,
       ...proj
     });
   }
@@ -192,11 +206,12 @@ class WorldEngine {
     }
   }
 
-  awardXpAndLoot(player, enemy, isKiller, now) {
-    if (!player || !this.activePlayers.has(player.socketId)) return;
-
-    const baseXp = isKiller ? enemy.xp : Math.round(enemy.xp * 0.55);
-    const gainedXp = Math.max(1, Math.round(baseXp * (player.stats.xpMultiplier || 1)));
+  grantXp(player, rawXp, now = Date.now(), { applyMultiplier = false } = {}) {
+    if (!player || !this.activePlayers.has(player.socketId) || rawXp <= 0) return 0;
+    const gainedXp = Math.max(
+      1,
+      Math.round(rawXp * (applyMultiplier ? (player.stats.xpMultiplier || 1) : 1))
+    );
     player.xp += gainedXp;
     this.emitFloatingText(player.mapId, player.x, player.y - 26, `+${gainedXp} XP`, '#fde047', 'xp');
 
@@ -238,6 +253,20 @@ class WorldEngine {
       }
     }
 
+    return gainedXp;
+  }
+
+  awardXpAndLoot(player, enemy, isKiller, now) {
+    if (!player || !this.activePlayers.has(player.socketId)) return;
+
+    const baseXp = isKiller ? enemy.xp : Math.round(enemy.xp * 0.55);
+    const gainedXp = this.grantXp(player, baseXp, now, { applyMultiplier: true });
+
+    const sock = this.io.sockets.sockets.get(player.socketId);
+    if (this.questSystem) {
+      this.questSystem.onEnemyKilled(player, enemy.templateId, { socket: sock });
+    }
+
     if (isKiller) {
       const goldDrop =
         enemy.goldMin + Math.floor(Math.random() * Math.max(1, enemy.goldMax - enemy.goldMin + 1));
@@ -251,16 +280,12 @@ class WorldEngine {
           if (!item) continue;
           if (this.inventorySystem.addItemToInventory(player, item.id)) {
             droppedNames.push(item.nome);
-          } else {
-            const sock = this.io.sockets.sockets.get(player.socketId);
-            if (sock) {
-              sock.emit('errorMsg', `Mochila cheia! Não foi possível coletar ${item.nome}.`);
-            }
+          } else if (sock) {
+            sock.emit('errorMsg', `Mochila cheia! Não foi possível coletar ${item.nome}.`);
           }
         }
       }
 
-      const sock = this.io.sockets.sockets.get(player.socketId);
       if (sock) {
         const dropText = droppedNames.length
           ? ` e obteve: ${droppedNames.join(', ')}!`
@@ -270,6 +295,10 @@ class WorldEngine {
           text: `Você derrotou ${enemy.nome} (+${gainedXp} XP, +${goldDrop} Ouro)${dropText}`
         });
       }
+    }
+
+    if (sock) {
+      sock.emit('playerSync', this.serializePlayer(player, now));
     }
 
     Promise.resolve(this.database.saveCharacterState(player)).catch((err) => {
@@ -428,6 +457,7 @@ class WorldEngine {
               },
               database: this.database,
               getPlayersInMap: (mid) => this.getPlayersInMap(mid, now),
+              getNpcsInMap: this.getNpcsInMap,
               serializePlayer: (p) => this.serializePlayer(p, now),
               currentSky: this.getCurrentSky()
             });
@@ -486,6 +516,7 @@ class WorldEngine {
               portal,
               database: this.database,
               getPlayersInMap: (mid) => this.getPlayersInMap(mid, now),
+              getNpcsInMap: this.getNpcsInMap,
               serializePlayer: (p) => this.serializePlayer(p, now),
               currentSky: this.getCurrentSky()
             });
@@ -546,7 +577,8 @@ class WorldEngine {
           radius: 5,
           damage: t.damage,
           color: '#38bdf8',
-          kind: 'rune_bolt'
+          kind: 'rune_bolt',
+          visualType: 'runic_bolt'
         });
       }
     }
@@ -574,6 +606,15 @@ class WorldEngine {
         if (pr.explosionRadius > 0) {
           this.detonateProjectile(pr, now);
         } else {
+          this.emitVfx(pr.mapId, {
+            type: 'proj_impact',
+            x: round1(pr.x),
+            y: round1(pr.y),
+            vx: round1(pr.vx),
+            vy: round1(pr.vy),
+            visualType: pr.visualType || 'arcane_bolt',
+            color: pr.color
+          });
           const owner = this.activePlayers.get(pr.ownerId) || null;
           this.damageEnemy(hitEnemy, owner, pr.damage, now, {
             stunMs: pr.stunMs || 0,
@@ -587,6 +628,13 @@ class WorldEngine {
       if (traveled >= pr.range || out) {
         if (pr.explosionRadius > 0) {
           this.detonateProjectile(pr, now);
+        } else if (!out && (pr.visualType === 'arrow' || pr.visualType === 'dagger_throw')) {
+          this.emitVfx(pr.mapId, {
+            type: 'arrow_land',
+            x: round1(pr.x),
+            y: round1(pr.y),
+            visualType: pr.visualType
+          });
         }
         this.projectiles.splice(i, 1);
       }
@@ -680,6 +728,7 @@ class WorldEngine {
           .filter((e) => e.mapId === mapId)
           .map((e) => ({
             id: e.id,
+            templateId: e.templateId,
             nome: e.nome,
             x: round1(e.x),
             y: round1(e.y),
@@ -700,10 +749,13 @@ class WorldEngine {
             id: p.id,
             x: round1(p.x),
             y: round1(p.y),
+            vx: round1(p.vx),
+            vy: round1(p.vy),
             angle: round1(p.angle),
             radius: p.radius,
             color: p.color,
-            kind: p.kind
+            kind: p.kind,
+            visualType: p.visualType || 'arcane_bolt'
           })),
         turrets: this.turrets
           .filter((t) => t.mapId === mapId)

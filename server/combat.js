@@ -12,6 +12,33 @@ function angleDiff(a, b) {
   return Math.abs(diff);
 }
 
+function resolveProjectileVisualType(player, weapon, skill) {
+  const clsId = player && player.classId ? player.classId : '';
+  const wType = weapon && weapon.weaponType ? weapon.weaponType : '';
+  const skillText = `${(skill && skill.id) || ''} ${(skill && skill.nome) || ''}`.toLowerCase();
+
+  if (skill && skill.requiredWeaponType === 'arco') return 'arrow';
+  if (skill && skill.requiredWeaponType === 'besta') return 'runic_bolt';
+  if (skill && skill.requiredWeaponType === 'adaga') return 'dagger_throw';
+
+  if (skill && (skill.explosionRadius > 0 || /fogo|chama|caotic|explos|brasa|incendi/.test(skillText))) {
+    return 'fireball';
+  }
+  if (/adaga|arremess|lamin|kunai|punhal/.test(skillText) || clsId === 'ladino') {
+    return 'dagger_throw';
+  }
+  if (clsId === 'bruxo' || /sombra|maldic|vazio|treva/.test(skillText)) {
+    return 'shadow_orb';
+  }
+  if (clsId === 'clerigo' || clsId === 'paladino' || /luz|divin|sagrad|celest|solar/.test(skillText)) {
+    return 'holy_ray';
+  }
+  if (wType === 'arco' || clsId === 'patrulheiro') return 'arrow';
+  if (wType === 'besta' || clsId === 'artifice') return 'runic_bolt';
+  if (clsId === 'feiticeiro') return 'fireball';
+  return 'arcane_bolt';
+}
+
 function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) {
   function checkSkillRequirements(player, skill, { checkWeapon = true } = {}) {
     const reasons = [];
@@ -171,11 +198,14 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
 
     const aimAngle = findAimAngle(world, player, range);
     player.facing = aimAngle;
-    const projKind = weapon && weapon.weaponType === 'arco'
+    const visualType = resolveProjectileVisualType(player, weapon, null);
+    const projKind = visualType === 'arrow'
       ? 'arrow'
-      : weapon && weapon.weaponType === 'besta'
+      : visualType === 'runic_bolt'
         ? 'rune_bolt'
-        : 'orb';
+        : visualType === 'fireball'
+          ? 'fireball'
+          : 'orb';
 
     world.spawnProjectile({
       ownerId: player.socketId,
@@ -183,12 +213,13 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
       x: player.x + Math.cos(aimAngle) * 16,
       y: player.y + Math.sin(aimAngle) * 16,
       angle: aimAngle,
-      speed: projKind === 'arrow' ? 490 : 430,
+      speed: visualType === 'arrow' ? 500 : visualType === 'runic_bolt' ? 480 : 435,
       range,
       radius: 6,
       damage,
       color: player.color || '#38bdf8',
-      kind: projKind
+      kind: projKind,
+      visualType
     });
   }
 
@@ -332,18 +363,21 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
         const range = skill.alcance || 270;
         const aimAngle = findAimAngle(world, player, range);
         player.facing = aimAngle;
+        const weapon = player.equipment && player.equipment.arma ? itemsById[player.equipment.arma] : null;
+        const visualType = resolveProjectileVisualType(player, weapon, skill);
         world.spawnProjectile({
           ownerId: player.socketId,
           mapId: player.mapId,
           x: player.x + Math.cos(aimAngle) * 18,
           y: player.y + Math.sin(aimAngle) * 18,
           angle: aimAngle,
-          speed: skill.explosionRadius ? 340 : 460,
+          speed: skill.explosionRadius ? 350 : visualType === 'arrow' ? 510 : 465,
           range,
           radius: skill.explosionRadius ? 10 : 7,
           damage: skillDamage,
           color: skill.cor || '#38bdf8',
-          kind: skill.explosionRadius ? 'fireball' : skill.requiredWeaponType === 'arco' ? 'arrow' : 'orb',
+          kind: skill.explosionRadius ? 'fireball' : visualType === 'arrow' ? 'arrow' : 'orb',
+          visualType,
           explosionRadius: skill.explosionRadius || 0,
           stunMs: skill.stunMs || 0
         });
@@ -354,6 +388,8 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
         const range = skill.alcance || 260;
         const centerAngle = findAimAngle(world, player, range);
         player.facing = centerAngle;
+        const weapon = player.equipment && player.equipment.arma ? itemsById[player.equipment.arma] : null;
+        const visualType = resolveProjectileVisualType(player, weapon, skill);
         const count = skill.quantidade || 5;
         const spread = count >= 7 ? 0.92 : 0.7;
         for (let i = 0; i < count; i += 1) {
@@ -365,12 +401,13 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
             x: player.x + Math.cos(angle) * 16,
             y: player.y + Math.sin(angle) * 16,
             angle,
-            speed: 490,
+            speed: 500,
             range,
             radius: 5,
             damage: skillDamage,
             color: skill.cor || '#34d399',
-            kind: skill.requiredWeaponType === 'arco' ? 'arrow' : 'orb'
+            kind: visualType === 'arrow' ? 'arrow' : 'orb',
+            visualType
           });
         }
         break;

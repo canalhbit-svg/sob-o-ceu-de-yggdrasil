@@ -3,51 +3,128 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1724">
+  <meta name="theme-color" content="#0b1120">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <link rel="icon" type="image/png" href="/assets/icon-yggdrasil.png">
+  <link rel="apple-touch-icon" href="/assets/icon-yggdrasil.png">
   <link rel="manifest" href="/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/style.css">
-  <title>Sob o Céu de Yggdrasil</title>
+  <title>Sob o Céu de Yggdrasil — Crônicas dos Cinco Reinos</title>
 </head>
 <body class="screen-auth">
+  <!-- FUNDO ÉPICO DE ALTA FANTASIA (SVG Monte Yggdrasil + fallback automático para /assets/bg-yggdrasil.jpg) -->
+  <div class="epic-backdrop" aria-hidden="true">
+    <svg class="yggdrasil-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="skyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#0b2447"/>
+          <stop offset="32%" stop-color="#194d84"/>
+          <stop offset="62%" stop-color="#38bdf8" stop-opacity="0.72"/>
+          <stop offset="86%" stop-color="#122845"/>
+          <stop offset="100%" stop-color="#0b1120"/>
+        </linearGradient>
+        <radialGradient id="sunHalo" cx="50%" cy="22%" r="44%">
+          <stop offset="0%" stop-color="#fef3c7" stop-opacity="0.75"/>
+          <stop offset="35%" stop-color="#38bdf8" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="#0b1120" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="mountGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#1e3a5f"/>
+          <stop offset="45%" stop-color="#13233b"/>
+          <stop offset="100%" stop-color="#070d19"/>
+        </linearGradient>
+        <linearGradient id="cloudRing" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.1"/>
+          <stop offset="25%" stop-color="#f8fafc" stop-opacity="0.65"/>
+          <stop offset="50%" stop-color="#fef3c7" stop-opacity="0.82"/>
+          <stop offset="75%" stop-color="#e0f2fe" stop-opacity="0.62"/>
+          <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.1"/>
+        </linearGradient>
+      </defs>
+      <rect width="1440" height="900" fill="url(#skyGrad)"/>
+      <rect width="1440" height="900" fill="url(#sunHalo)"/>
+
+      <!-- Estrelas suaves no zênite -->
+      <g fill="#f8fafc" opacity="0.55">
+        <circle cx="180" cy="110" r="1.6"/>
+        <circle cx="340" cy="78" r="1.2"/>
+        <circle cx="520" cy="128" r="1.5"/>
+        <circle cx="910" cy="92" r="1.8"/>
+        <circle cx="1120" cy="145" r="1.4"/>
+        <circle cx="1290" cy="84" r="1.6"/>
+      </g>
+
+      <!-- Montanhas distantes -->
+      <path d="M0 720 L210 540 L390 640 L580 510 L760 620 L980 490 L1210 610 L1440 530 L1440 900 L0 900 Z" fill="#0d1b30" opacity="0.72"/>
+
+      <!-- Silhueta majestosa do Monte Yggdrasil -->
+      <path d="M250 900 L560 390 L668 240 L720 150 L772 240 L880 390 L1190 900 Z" fill="url(#mountGrad)"/>
+      <!-- Cume iluminado -->
+      <path d="M720 150 L772 240 L740 278 L720 245 L698 282 L668 240 Z" fill="#bae6fd" opacity="0.42"/>
+      <!-- Árvore/silhueta de raízes luminosas no cume -->
+      <path d="M720 150 L720 112 M720 124 L698 104 M720 124 L742 104 M720 132 L706 118 M720 132 L734 118" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+
+      <!-- Anel eterno de nuvens envolvendo o Monte Yggdrasil -->
+      <g class="cloud-halo">
+        <ellipse cx="720" cy="365" rx="470" ry="44" fill="none" stroke="url(#cloudRing)" stroke-width="22" opacity="0.65"/>
+        <ellipse cx="720" cy="378" rx="390" ry="30" fill="none" stroke="url(#cloudRing)" stroke-width="14" opacity="0.52"/>
+        <ellipse cx="485" cy="376" rx="95" ry="26" fill="#e0f2fe" opacity="0.34"/>
+        <ellipse cx="635" cy="392" rx="115" ry="24" fill="#f8fafc" opacity="0.42"/>
+        <ellipse cx="810" cy="390" rx="120" ry="26" fill="#f8fafc" opacity="0.4"/>
+        <ellipse cx="965" cy="374" rx="92" ry="24" fill="#e0f2fe" opacity="0.32"/>
+      </g>
+
+      <!-- Bruma costeira inferior -->
+      <rect y="680" width="1440" height="220" fill="url(#mountGrad)" opacity="0.55"/>
+    </svg>
+    <div class="epic-bg-photo"></div>
+    <div class="epic-vignette"></div>
+  </div>
+
   <!-- 1. TELA DE LOGIN / CRIAR CONTA -->
   <section id="auth-screen" class="overlay-screen">
-    <div class="card auth-card">
-      <div class="brand-header">
-        <h1>Sob o Céu de Yggdrasil</h1>
-        <p>RPG Multiplayer 2D em Tempo Real</p>
+    <div class="auth-wrapper">
+      <div class="hero-crest">
+        <div class="crest-ornament">✦ ❖ ✦</div>
+        <h1 class="hero-title">SOB O CÉU DE YGGDRASIL</h1>
+        <p class="hero-subtitle">Crônicas dos Cinco Reinos</p>
       </div>
 
-      <div class="auth-tabs" role="tablist">
-        <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Entrar</button>
-        <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Criar Conta</button>
+      <div class="card auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" type="button" class="tab-btn active" role="tab" aria-selected="true">Entrar</button>
+          <button id="tab-register" type="button" class="tab-btn" role="tab" aria-selected="false">Criar Conta</button>
+        </div>
+
+        <form id="auth-form">
+          <div class="field">
+            <label for="auth-username">Usuário</label>
+            <input id="auth-username" maxlength="20" placeholder="Seu nome de usuário" autocomplete="username" required>
+          </div>
+
+          <div class="field">
+            <label for="auth-password">Senha</label>
+            <input id="auth-password" type="password" maxlength="64" placeholder="Sua senha secreta" autocomplete="current-password" required>
+          </div>
+
+          <button id="auth-submit" class="primary-btn" type="submit">Entrar em Yggdrasil</button>
+          <p id="auth-error" class="error-msg" role="alert"></p>
+        </form>
       </div>
-
-      <form id="auth-form">
-        <div class="field">
-          <label for="auth-username">Usuário</label>
-          <input id="auth-username" maxlength="20" placeholder="Seu nome de usuário" autocomplete="username" required>
-        </div>
-
-        <div class="field">
-          <label for="auth-password">Senha</label>
-          <input id="auth-password" type="password" maxlength="64" placeholder="Sua senha" autocomplete="current-password" required>
-        </div>
-
-        <button id="auth-submit" class="primary-btn" type="submit">Entrar em Yggdrasil</button>
-        <p id="auth-error" class="error-msg" role="alert"></p>
-      </form>
     </div>
   </section>
 
-  <!-- 2. TELA DE SELEÇÃO DE PERSONAGEM (ATÉ 3 SLOTS) + CRIADOR -->
+  <!-- 2. TELA DE SELEÇÃO DE PERSONAGEM (ATÉ 3 SLOTS) -->
   <section id="select-screen" class="overlay-screen">
     <div class="card select-card">
       <div class="select-topbar">
         <div>
-          <h1>Seus Aventureiros</h1>
-          <p>Conta: <strong id="select-account-name">—</strong> · Até 3 personagens por conta</p>
+          <h1>Salão dos Aventureiros</h1>
+          <p>Conta: <strong id="select-account-name">—</strong> · Escolha seu herói (até 3 slots)</p>
         </div>
         <button id="btn-select-logout" type="button" class="ghost-btn">Sair da Conta</button>
       </div>
@@ -57,49 +134,177 @@
     </div>
   </section>
 
-  <!-- 2B. CRIADOR DE PERSONAGEM -->
+  <!-- 2B. CRIADOR DE PERSONAGEM EM ABAS LIMPAS -->
   <section id="creator-screen" class="overlay-screen">
     <div class="card creator-card">
       <div class="select-topbar">
         <div>
-          <h1>Criar Novo Personagem</h1>
-          <p>Conta: <strong id="creator-account-name">—</strong> · Escolha sua linhagem e vocação</p>
+          <h1>Forjar Novo Aventureiro</h1>
+          <p>Conta: <strong id="creator-account-name">—</strong> · Crônicas dos Cinco Reinos</p>
         </div>
         <button id="btn-creator-back" type="button" class="ghost-btn">← Voltar</button>
       </div>
 
+      <div class="creator-steps-tabs" role="tablist">
+        <button type="button" class="step-tab active" data-creator-tab="especie">1. Espécie</button>
+        <button type="button" class="step-tab" data-creator-tab="aparencia">2. Aparência</button>
+        <button type="button" class="step-tab" data-creator-tab="classe">3. Classe</button>
+        <button type="button" class="step-tab" data-creator-tab="final">4. Antecedente &amp; Nome</button>
+      </div>
+
       <form id="creator-form" class="creator-grid">
-        <div>
-          <div class="field">
-            <label for="char-name">Nome do Personagem</label>
-            <input id="char-name" maxlength="18" placeholder="Ex.: Astrid, Bjorn, Lyra..." autocomplete="off" required>
+        <div class="creator-left">
+          <!-- ABA 1: ESPÉCIE (20 RAÇAS COM BUSCA E GRADE LIMPA) -->
+          <div class="creator-pane active" data-creator-pane="especie">
+            <div class="field" style="margin-bottom:8px">
+              <label for="race-search">Espécie — Escolha entre as 20 Linhagens</label>
+              <input id="race-search" type="search" placeholder="Filtrar espécie (ex.: Elfo, Anão, Tabaxi, Tortle...)" autocomplete="off">
+              <select id="char-race" class="sr-only" aria-hidden="true"></select>
+            </div>
+            <div id="race-grid" class="race-grid" role="listbox" aria-label="20 Espécies"></div>
+            <div id="preview-race" class="info-box race-box"></div>
+            <div class="step-nav-row">
+              <span></span>
+              <button type="button" class="ghost-btn" data-jump-tab="aparencia">Próximo: Aparência →</button>
+            </div>
           </div>
 
-          <div class="field">
-            <label for="char-race">Espécie (20)</label>
-            <select id="char-race"></select>
+          <!-- ABA 2: APARÊNCIA 2.5D + GERAÇÃO DE VISUAL ÚNICO IA -->
+          <div class="creator-pane" data-creator-pane="aparencia">
+            <div class="visual-controls-stack">
+              <div class="field">
+                <label>Corpo</label>
+                <div class="choice-pill-grid four-col" role="group" aria-label="Tipo de Corpo">
+                  <button type="button" class="choice-pill active" data-body="masculino">♂ Masculino</button>
+                  <button type="button" class="choice-pill" data-body="feminino">♀ Feminino</button>
+                  <button type="button" class="choice-pill" data-body="robusto">Robusto</button>
+                  <button type="button" class="choice-pill" data-body="esguio">Esguio</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Rosto / Estilo</label>
+                <div class="choice-pill-grid four-col" role="group" aria-label="Estilo do Rosto">
+                  <button type="button" class="choice-pill active" data-face="jovem">Jovem</button>
+                  <button type="button" class="choice-pill" data-face="veterano">Veterano</button>
+                  <button type="button" class="choice-pill" data-face="nobre">Nobre</button>
+                  <button type="button" class="choice-pill" data-face="selvagem">Selvagem</button>
+                </div>
+              </div>
+
+              <div class="appearance-two-col">
+                <div class="field">
+                  <label for="app-hair-style">Estilo de Cabelo</label>
+                  <select id="app-hair-style">
+                    <option value="curto">Curto</option>
+                    <option value="longo">Longo</option>
+                    <option value="tranca">Trança</option>
+                    <option value="coque">Coque</option>
+                    <option value="moicano">Moicano</option>
+                    <option value="capuz">Capuz</option>
+                    <option value="careca">Careca</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Cor do Cabelo</label>
+                  <div id="palette-hair" class="swatch-row"></div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>Cor da Pele / Escamas</label>
+                <div id="palette-skin" class="swatch-row"></div>
+              </div>
+
+              <div class="field">
+                <label>Tonalidade / Paleta (Matiz)</label>
+                <div id="palette-hue" class="hue-grid"></div>
+              </div>
+
+              <div class="field">
+                <label>Aura / Anel nos Pés</label>
+                <div id="palette-aura" class="swatch-row"></div>
+              </div>
+
+              <div class="ai-gen-box">
+                <button type="button" id="btn-generate-ai-visual" class="ai-gen-btn">✨ Gerar Sprite + Retrato Único (IA)</button>
+                <div id="ai-gen-status" class="ai-gen-status">Opcional (~5s): pinta um sprite 2.5D e um retrato exclusivos para esta combinação.</div>
+              </div>
+
+              <div class="field" style="margin-bottom:0">
+                <label>Escala da Espécie (Automática)</label>
+                <div id="preview-scale-info" class="info-box scale-box"></div>
+              </div>
+            </div>
+            <div class="step-nav-row">
+              <button type="button" class="ghost-btn" data-jump-tab="especie">← Espécie</button>
+              <button type="button" class="ghost-btn" data-jump-tab="classe">Próximo: Classe →</button>
+            </div>
           </div>
 
-          <div class="field">
-            <label for="char-class">Classe (13 — classe única)</label>
-            <select id="char-class"></select>
+          <!-- ABA 3: CLASSE (13) + 4 SKILLS -->
+          <div class="creator-pane" data-creator-pane="classe">
+            <div class="field">
+              <label for="char-class">Classe (13 Vocações — Classe Única)</label>
+              <select id="char-class"></select>
+            </div>
+            <div id="preview-class" class="info-box class-box"></div>
+            <div id="preview-class-skills" class="creator-skills-grid"></div>
+            <div class="step-nav-row">
+              <button type="button" class="ghost-btn" data-jump-tab="aparencia">← Aparência</button>
+              <button type="button" class="ghost-btn" data-jump-tab="final">Próximo: Antecedente &amp; Nome →</button>
+            </div>
           </div>
 
-          <div class="field">
-            <label for="char-bg">Antecedente (8)</label>
-            <select id="char-bg"></select>
+          <!-- ABA 4: ANTECEDENTE (8) & NOME -->
+          <div class="creator-pane" data-creator-pane="final">
+            <div class="field">
+              <label for="char-name">Nome do Personagem</label>
+              <input id="char-name" maxlength="18" placeholder="Ex.: Astrid, Bjorn, Lyra..." autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="char-bg">Antecedente (8 Origens · +2 / +1)</label>
+              <select id="char-bg"></select>
+            </div>
+            <div id="preview-bg" class="info-box bg-box"></div>
+            <div class="step-nav-row">
+              <button type="button" class="ghost-btn" data-jump-tab="classe">← Classe</button>
+              <span></span>
+            </div>
           </div>
 
-          <button id="creator-submit" class="primary-btn" type="submit">Criar Personagem</button>
+          <button id="creator-submit" class="primary-btn" type="submit">Criar Personagem e Entrar</button>
           <p id="creator-error" class="error-msg" role="alert"></p>
         </div>
 
         <div class="summary-panel">
-          <h2 class="section-label">Atributos Finais (Base 10 + Antecedente)</h2>
-          <div id="preview-attrs" class="attr-grid"></div>
+          <div class="preview-stage-wrap">
+            <div class="dual-preview-row">
+              <div class="portrait-card-wrap">
+                <div id="creator-portrait-frame" class="bg-portrait-frame">
+                  <canvas id="creator-portrait-canvas" width="96" height="96"></canvas>
+                  <img id="creator-portrait-img" class="hidden" alt="Retrato do personagem">
+                </div>
+                <small class="portrait-caption">Retrato</small>
+              </div>
+              <canvas id="creator-preview-canvas" width="200" height="196"></canvas>
+            </div>
+            <div class="preview-controls-stack">
+              <div class="preview-rotate-bar">
+                <button type="button" class="mini-rot-btn" data-rot="left">◀ Esquerda</button>
+                <button type="button" class="mini-rot-btn active" data-rot="right">Direita ▶</button>
+              </div>
+              <div class="preview-rotate-bar">
+                <button type="button" class="mini-anim-btn active" data-anim="idle">Parado</button>
+                <button type="button" class="mini-anim-btn" data-anim="walk">Andando</button>
+                <button type="button" class="mini-anim-btn" data-anim="attack">Atacando</button>
+                <button type="button" id="btn-random-visual" class="mini-rand-btn">🎲 Aleatório</button>
+              </div>
+            </div>
+          </div>
+          <h2 class="section-label">Atributos Finais &amp; Status</h2>
+          <div id="preview-attrs" class="attr-bars-list"></div>
           <div id="preview-stats" class="stats-grid"></div>
-          <div id="preview-race" class="info-box race-box"></div>
-          <div id="preview-class" class="info-box class-box"></div>
         </div>
       </form>
     </div>
@@ -108,14 +313,23 @@
   <!-- 3. TELA DO JOGO -->
   <main id="game-screen">
     <canvas id="game-canvas"></canvas>
+    <div id="scene-fade" aria-hidden="true"></div>
 
-    <!-- HUD -->
+    <!-- HUD ALTA FANTASIA -->
     <header id="hud">
-      <div class="hud-row">
-        <strong id="hud-name">Aventureiro</strong>
-        <span id="hud-level" class="pill-level">Nív. 1</span>
+      <div class="hud-hero-top">
+        <div id="hud-portrait" class="hud-portrait-frame" title="Retrato do Aventureiro">
+          <canvas id="hud-portrait-canvas" width="52" height="52"></canvas>
+          <img id="hud-portrait-img" class="hidden" alt="">
+        </div>
+        <div class="hud-hero-info">
+          <div class="hud-row">
+            <strong id="hud-name">Aventureiro</strong>
+            <span id="hud-level" class="pill-level">Nív. 1</span>
+          </div>
+          <div id="hud-identity" class="hud-sub">Espécie · Classe</div>
+        </div>
       </div>
-      <div id="hud-identity" class="hud-sub">Espécie · Classe</div>
 
       <div class="bar-wrap">
         <div class="bar-labels"><span>HP</span><span id="hud-hp-text">100 / 100</span></div>
@@ -138,7 +352,7 @@
       </div>
 
       <div class="hud-meta">
-        <span id="hud-map">Porto Valenmar</span>
+        <span id="hud-map" class="map-title-hud">Porto Valenmar</span>
         <span id="hud-sky">Céu Claro dos Deuses</span>
       </div>
 
@@ -146,6 +360,7 @@
         <button id="btn-open-inv" type="button" class="hud-btn">Mochila <small>[I]</small></button>
         <button id="btn-open-skills" type="button" class="hud-btn">Skills <small>[K]</small></button>
         <button id="btn-open-sheet" type="button" class="hud-btn">Ficha <small>[C]</small><span id="stat-points-dot" class="badge-dot">0</span></button>
+        <button id="btn-open-atlas" type="button" class="hud-btn">Atlas <small>[M]</small></button>
       </div>
 
       <div class="hud-session-btns">
@@ -157,7 +372,19 @@
     <div id="map-toast"></div>
     <div id="error-toast" role="alert"></div>
 
-    <!-- CHAT -->
+    <!-- RASTREADOR DE MISSÃO -->
+    <aside id="quest-tracker" class="hidden" aria-label="Missão Ativa">
+      <div class="qt-title" id="qt-title">Missão Ativa</div>
+      <ul id="qt-objectives"></ul>
+    </aside>
+
+    <!-- AVISO / BOTÃO DE INTERAÇÃO COM NPC -->
+    <div id="npc-interact-bar" class="hidden">
+      <span id="npc-interact-hint">Aperte F ou toque em Conversar</span>
+      <button id="btn-interact" type="button">INTERAGIR <small>[F]</small></button>
+    </div>
+
+    <!-- CHAT (abaixo do minimapa no canto superior direito) -->
     <aside id="chat-box">
       <button id="chat-toggle" type="button">Chat</button>
       <div id="chat-body">
@@ -177,7 +404,7 @@
       <button type="button" data-dir="right" aria-label="Direita">▶</button>
     </div>
 
-    <!-- HOTBAR (1-4) + ATACAR (Espaço) -->
+    <!-- HOTBAR RPG CLÁSSICA (1-4) + ATACAR (Espaço) -->
     <div id="combat-bar">
       <div id="hotbar">
         <button type="button" class="hotbar-slot" data-slot="0">
@@ -211,7 +438,7 @@
       </button>
     </div>
 
-    <!-- MODAL PAINEL: INVENTÁRIO / GRIMÓRIO / FICHA -->
+    <!-- MODAL PAINÉIS -->
     <div id="panel-backdrop" class="panel-backdrop hidden">
       <section id="panel-inventory" class="game-panel hidden" aria-label="Inventário e Equipamentos">
         <div class="panel-header">
@@ -247,6 +474,60 @@
           <div id="sheet-attrs-grid" class="sheet-attrs"></div>
           <h3 class="panel-subtitle">Resumo de Combate</h3>
           <div id="sheet-combat-stats" class="stats-grid"></div>
+          <div style="margin-top:12px;display:flex;justify-content:flex-end">
+            <button id="btn-toggle-shake" type="button" class="ghost-btn">Tremor de Câmera: Ligado</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-npc" class="game-panel hidden" aria-label="Diálogo com NPC">
+        <div class="panel-header">
+          <div>
+            <h2 id="npc-dialog-name">NPC</h2>
+            <small id="npc-dialog-title" class="panel-sub-inline"></small>
+          </div>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <p id="npc-dialog-greeting" class="npc-speech"></p>
+          <div id="npc-dialog-topics" class="npc-topics-bar hidden"></div>
+          <div id="npc-quest-box" class="npc-quest-box hidden"></div>
+          <div id="npc-dialog-actions" class="npc-actions"></div>
+        </div>
+      </section>
+
+      <section id="panel-atlas" class="game-panel atlas-panel hidden" aria-label="Atlas dos Reinos">
+        <div class="panel-header">
+          <div>
+            <h2>Atlas dos Reinos de Yggdrasil</h2>
+            <small id="atlas-summary" class="panel-sub-inline">6 Reinos · 54 Locais Mapeados</small>
+          </div>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <div class="atlas-map-wrap">
+            <svg id="atlas-map-svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+          <div id="atlas-realm-tabs" class="atlas-realm-tabs"></div>
+          <div id="atlas-realm-desc" class="panel-note" style="margin:8px 0"></div>
+          <div id="atlas-locations-list" class="atlas-loc-grid"></div>
+        </div>
+      </section>
+
+      <section id="panel-shop" class="game-panel hidden" aria-label="Loja">
+        <div class="panel-header">
+          <div>
+            <h2 id="shop-title">Loja de Porto Valenmar</h2>
+            <small class="panel-sub-inline">Seu Ouro: <strong id="shop-player-gold" style="color:#fde047">0</strong></small>
+          </div>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <div class="shop-tabs">
+            <button id="shop-tab-buy" type="button" class="tab-btn active">Comprar</button>
+            <button id="shop-tab-sell" type="button" class="tab-btn">Vender (50%)</button>
+          </div>
+          <div id="shop-list" class="bag-grid"></div>
         </div>
       </section>
     </div>

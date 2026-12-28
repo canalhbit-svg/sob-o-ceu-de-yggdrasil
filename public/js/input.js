@@ -1,10 +1,12 @@
 export class InputController {
-  constructor({ onInputChange, onAttack, onUseSkill, onTogglePanel, onClosePanels }) {
+  constructor({ onInputChange, onAttack, onUseSkill, onInteract, onTogglePanel, onClosePanels, onToggleDevMode }) {
     this.onInputChange = onInputChange;
     this.onAttack = onAttack;
     this.onUseSkill = onUseSkill;
+    this.onInteract = onInteract;
     this.onTogglePanel = onTogglePanel;
     this.onClosePanels = onClosePanels;
+    this.onToggleDevMode = onToggleDevMode;
 
     this.enabled = false;
     this.keys = { up: false, down: false, left: false, right: false };
@@ -12,6 +14,7 @@ export class InputController {
 
     this.dpadButtons = Array.from(document.querySelectorAll('#dpad button[data-dir]'));
     this.attackBtn = document.getElementById('btn-attack');
+    this.interactBtn = document.getElementById('btn-interact');
     this.hotbarButtons = Array.from(document.querySelectorAll('#hotbar .hotbar-slot'));
 
     this.bindKeyboard();
@@ -60,6 +63,18 @@ export class InputController {
         return;
       }
 
+      if (e.code === 'F9') {
+        e.preventDefault();
+        this.onToggleDevMode?.();
+        return;
+      }
+
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        this.onInteract?.();
+        return;
+      }
+
       if (e.code === 'KeyI') {
         e.preventDefault();
         this.onTogglePanel?.('inventory');
@@ -73,6 +88,11 @@ export class InputController {
       if (e.code === 'KeyC') {
         e.preventDefault();
         this.onTogglePanel?.('sheet');
+        return;
+      }
+      if (e.code === 'KeyM') {
+        e.preventDefault();
+        this.onTogglePanel?.('atlas');
         return;
       }
 
@@ -168,6 +188,14 @@ export class InputController {
       btn.addEventListener('pointerup', rel);
       btn.addEventListener('pointercancel', rel);
       btn.addEventListener('pointerleave', rel);
+    }
+
+    if (this.interactBtn) {
+      this.interactBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (!this.enabled) return;
+        this.onInteract?.();
+      });
     }
   }
 

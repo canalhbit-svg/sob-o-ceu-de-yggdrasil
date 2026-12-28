@@ -1,0 +1,48 @@
+{
+  "id": "forja_valenmar",
+  "nome": "Forja & Armaria de Dorn",
+  "subtitulo": "Oficina de Aço e Bigornas de Porto Valenmar",
+  "theme": "forja",
+  "safeZone": true,
+  "isInterior": true,
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/forja_valenmar.jpg",
+  "spawn": { "x": 800, "y": 590 },
+  "colliders": [
+    { "x": 0, "y": 0, "w": 1600, "h": 150, "label": "Parede Norte e Fornalha" },
+    { "x": 0, "y": 0, "w": 130, "h": 900, "label": "Parede Oeste e Estantes" },
+    { "x": 1470, "y": 0, "w": 130, "h": 900, "label": "Parede Leste e Armaduras" },
+    { "x": 0, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Esquerda" },
+    { "x": 915, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Direita" },
+    { "x": 620, "y": 150, "w": 360, "h": 155, "label": "Fornalha e Balcão de Dorn" },
+    { "x": 310, "y": 385, "w": 155, "h": 120, "label": "Bigorna e Tino de Água" },
+    { "x": 1135, "y": 390, "w": 160, "h": 125, "label": "Bancada de Armas" }
+  ],
+  "portals": [
+    {
+      "id": "porta_sair_forja",
+      "type": "door",
+      "label": "Sair para Porto Valenmar",
+      "x": 720,
+      "y": 815,
+      "w": 160,
+      "h": 65,
+      "targetMapId": "porto_valenmar",
+      "targetX": 449,
+      "targetY": 318,
+      "color": "#fb923c"
+    }
+  ],
+  "decoracoes": {
+    "fornalha": { "x": 800, "y": 135 },
+    "lustres": [
+      { "x": 420, "y": 290 },
+      { "x": 1180, "y": 290 },
+      { "x": 800, "y": 465 }
+    ],
+    "postes": []
+  },
+  "waterZones": [],
+  "animatedProps": []
+}

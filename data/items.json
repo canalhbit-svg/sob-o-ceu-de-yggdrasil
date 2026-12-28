@@ -464,5 +464,75 @@
       "minReputation": {}
     },
     "descricao": "Elixir azulado que restaura imediatamente 30 pontos de MP."
+  },
+  {
+    "id": "hidromel_dourado",
+    "nome": "Hidromel da Âncora Dourada",
+    "tipo": "consumivel",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "efeito": { "healHp": 25, "healMp": 20 },
+    "valorOuro": 8,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Caneca espumante servida por Bram que restaura 25 HP e 20 MP."
+  },
+  {
+    "id": "ensopado_porto",
+    "nome": "Ensopado Quente do Porto",
+    "tipo": "consumivel",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "efeito": { "healHp": 55 },
+    "valorOuro": 12,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Tigela fumegante de peixe e raízes que restaura 55 pontos de HP."
+  },
+  {
+    "id": "sucata_metalica",
+    "nome": "Minério e Sucata Naval",
+    "tipo": "quest",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "valorOuro": 0,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Ligas de ferro e cravos de navios saqueados procurados por Mestre Dorn na Forja."
+  },
+  {
+    "id": "pedra_oval_safira",
+    "nome": "Pedra Oval Azul-Safira",
+    "tipo": "quest",
+    "slot": null,
+    "weaponType": null,
+    "twoHanded": false,
+    "statsBonus": {},
+    "valorOuro": 0,
+    "requirements": {
+      "minLevel": 1,
+      "allowedClasses": [],
+      "minStats": {},
+      "minReputation": {}
+    },
+    "descricao": "Pedra Oval Azul-Safira — misteriosamente quente ao toque e indestrutível."
   }
 ]

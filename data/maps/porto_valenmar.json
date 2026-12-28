@@ -4,63 +4,188 @@
   "subtitulo": "Porto Seguro da Costa Sul",
   "theme": "porto",
   "safeZone": true,
-  "width": 800,
-  "height": 460,
-  "grassEndY": 310,
-  "seaStartY": 334,
-  "spawn": { "x": 400, "y": 190 },
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/porto_valenmar.jpg",
+  "spawn": { "x": 800, "y": 465 },
+  "terrain": {
+    "grassEndY": 560,
+    "seaStartY": 670
+  },
   "piers": [
-    { "x": 318, "y": 304, "w": 164, "h": 136 }
+    { "x": 340, "y": 545, "w": 1020, "h": 125 },
+    { "x": 265, "y": 620, "w": 175, "h": 135 },
+    { "x": 585, "y": 660, "w": 125, "h": 175 },
+    { "x": 1205, "y": 615, "w": 195, "h": 125 }
   ],
-  "obstacles": [],
+  "colliders": [
+    { "x": 0, "y": 0, "w": 315, "h": 250, "label": "Muro e Árvores Noroeste" },
+    { "x": 315, "y": 0, "w": 455, "h": 210, "label": "Casas Norte Esquerda" },
+    { "x": 885, "y": 0, "w": 420, "h": 215, "label": "Casas Norte Direita" },
+    { "x": 1445, "y": 0, "w": 155, "h": 170, "label": "Casa Nordeste" },
+    { "x": 1130, "y": 145, "w": 175, "h": 135, "label": "Telhado Casa do Arco" },
+    { "x": 755, "y": 325, "w": 112, "h": 76, "label": "Fonte Central" },
+    { "x": 0, "y": 360, "w": 190, "h": 265, "label": "Penhasco Oeste" },
+    { "x": 1430, "y": 385, "w": 170, "h": 270, "label": "Penhasco Leste" },
+    { "x": 0, "y": 620, "w": 270, "h": 280, "label": "Mar Sudoeste" },
+    { "x": 430, "y": 685, "w": 155, "h": 215, "label": "Mar Entre Píeres" },
+    { "x": 260, "y": 838, "w": 465, "h": 62, "label": "Mar Sul" },
+    { "x": 715, "y": 685, "w": 495, "h": 215, "label": "Navio Ancorado e Mar" },
+    { "x": 1395, "y": 655, "w": 205, "h": 245, "label": "Mar Sudeste" },
+    { "x": 1205, "y": 745, "w": 395, "h": 155, "label": "Mar Abaixo do Píer Leste" }
+  ],
   "caixaMisteriosa": {
-    "x": 442,
-    "y": 394,
-    "w": 26,
-    "h": 26,
+    "x": 1240,
+    "y": 448,
+    "w": 48,
+    "h": 48,
     "nome": "Caixa Misteriosa",
     "glowColor": "#38bdf8",
     "coreColor": "#1d4ed8",
-    "descricao": "Uma caixa antiga repousa no cais, emitindo um leve brilho azul-safira."
+    "descricao": "Uma caixa selada no cais direito, emitindo partículas azul-safira sutis."
   },
   "portals": [
     {
       "id": "portal_valenmar_para_cabo",
       "label": "Cabo dos Naufrágios →",
-      "x": 766,
-      "y": 192,
-      "w": 30,
-      "h": 76,
+      "x": 1458,
+      "y": 248,
+      "w": 56,
+      "h": 92,
       "targetMapId": "cabo_dos_naufragios",
-      "targetX": 60,
-      "targetY": 230,
+      "targetX": 135,
+      "targetY": 245,
       "color": "#38bdf8"
+    },
+    {
+      "id": "porta_taberna_ancora_dourada",
+      "type": "door",
+      "label": "Taberna Âncora Dourada",
+      "x": 996,
+      "y": 214,
+      "w": 68,
+      "h": 38,
+      "targetMapId": "taberna_ancora_dourada",
+      "targetX": 800,
+      "targetY": 725,
+      "color": "#f3d58d"
+    },
+    {
+      "id": "porta_forja_valenmar",
+      "type": "door",
+      "label": "Forja & Armaria",
+      "x": 416,
+      "y": 245,
+      "w": 66,
+      "h": 38,
+      "targetMapId": "forja_valenmar",
+      "targetX": 800,
+      "targetY": 730,
+      "color": "#fb923c"
+    },
+    {
+      "id": "porta_emporio_lyra",
+      "type": "door",
+      "label": "Empório de Lyra",
+      "x": 616,
+      "y": 214,
+      "w": 66,
+      "h": 38,
+      "targetMapId": "emporio_lyra",
+      "targetX": 800,
+      "targetY": 730,
+      "color": "#38bdf8"
+    },
+    {
+      "id": "porta_guilda_valenmar",
+      "type": "door",
+      "label": "Guilda dos Aventureiros",
+      "x": 1120,
+      "y": 274,
+      "w": 66,
+      "h": 38,
+      "targetMapId": "guilda_valenmar",
+      "targetX": 800,
+      "targetY": 730,
+      "color": "#facc15"
+    },
+    {
+      "id": "porta_capitania_valenmar",
+      "type": "door",
+      "label": "Capitania do Porto",
+      "x": 1448,
+      "y": 168,
+      "w": 64,
+      "h": 36,
+      "targetMapId": "capitania_valenmar",
+      "targetX": 800,
+      "targetY": 730,
+      "color": "#7dd3fc"
     }
   ],
   "decoracoes": {
-    "arbustos": [
-      { "x": 64, "y": 72, "r": 22 },
-      { "x": 102, "y": 56, "r": 17 },
-      { "x": 718, "y": 74, "r": 24 },
-      { "x": 678, "y": 58, "r": 18 },
-      { "x": 396, "y": 46, "r": 20 }
-    ],
-    "pedras": [
-      { "x": 74, "y": 292, "r": 16 },
-      { "x": 110, "y": 304, "r": 11 },
-      { "x": 670, "y": 296, "r": 16 }
-    ],
-    "barris": [
-      { "x": 336, "y": 324 },
-      { "x": 354, "y": 334 },
-      { "x": 462, "y": 320 }
-    ],
     "postes": [
-      { "x": 324, "y": 308 },
-      { "x": 476, "y": 308 },
-      { "x": 220, "y": 160 },
-      { "x": 580, "y": 160 }
-    ],
-    "barco": { "x": 532, "y": 388, "w": 78, "h": 28 }
-  }
+      { "x": 760, "y": 218 },
+      { "x": 866, "y": 218 },
+      { "x": 552, "y": 470 },
+      { "x": 1086, "y": 470 },
+      { "x": 1518, "y": 210 }
+    ]
+  },
+  "waterZones": [
+    { "type": "fountain", "x": 763, "y": 333, "w": 96, "h": 58, "label": "Fonte Central" },
+    { "x": 0, "y": 620, "w": 270, "h": 280, "label": "Mar Sudoeste" },
+    { "x": 430, "y": 685, "w": 155, "h": 215, "label": "Mar Entre Píeres" },
+    { "x": 260, "y": 830, "w": 465, "h": 70, "label": "Mar Sul" },
+    { "x": 715, "y": 680, "w": 495, "h": 220, "label": "Mar Navio Ancorado" },
+    { "x": 1205, "y": 740, "w": 395, "h": 160, "label": "Mar Píer Leste" },
+    { "x": 1395, "y": 655, "w": 205, "h": 95, "label": "Mar Sudeste" }
+  ],
+  "animatedProps": [
+    {
+      "id": "barco_mercante_pier_oeste",
+      "src": "/assets/props/barco_mercante.png",
+      "x": 190,
+      "y": 735,
+      "w": 124,
+      "h": 88,
+      "anim": "bob",
+      "speed": 1.4,
+      "amplitude": 3,
+      "waterRipples": true
+    },
+    {
+      "id": "bandeira_arco_leste",
+      "src": "/assets/props/bandeira_valenmar.png",
+      "x": 1412,
+      "y": 175,
+      "w": 46,
+      "h": 84,
+      "anim": "sway",
+      "speed": 2.2,
+      "amplitude": 0.06
+    },
+    {
+      "id": "bandeira_cais_central",
+      "src": "/assets/props/bandeira_valenmar.png",
+      "x": 698,
+      "y": 468,
+      "w": 44,
+      "h": 80,
+      "anim": "sway",
+      "speed": 2.2,
+      "amplitude": 0.06
+    },
+    {
+      "id": "navio_espuma_porto",
+      "x": 850,
+      "y": 730,
+      "w": 230,
+      "h": 95,
+      "anim": "bob",
+      "speed": 0.85,
+      "amplitude": 2.5,
+      "waterRipples": true
+    }
+  ]
 }

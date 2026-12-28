@@ -12,11 +12,26 @@ const state = {
   myId: null,
   map: null,
   players: [],
+  npcs: [],
+  questsList: [],
+  itemsById: {},
+  nearNpc: null,
+  nearDoor: null,
   enemies: [],
   projectiles: [],
   turrets: [],
   zones: [],
-  sky: { id: 1, nome: 'Céu Claro dos Deuses' }
+  sky: { id: 1, nome: 'Céu Claro dos Deuses' },
+  devMode: {
+    enabled: false,
+    cursorX: 0,
+    cursorY: 0,
+    dragging: false,
+    startX: 0,
+    startY: 0,
+    dragRect: null,
+    lastCopied: false
+  }
 };
 
 const renderer = new GameRenderer(document.getElementById('game-canvas'));
@@ -26,6 +41,11 @@ const ui = new UIController({
   onRegister: (creds) => handleAuth('/api/register', creds),
   onSelectCharacter: (char) => connectToWorld(char.id),
   onCreateCharacter: (data) => handleCreateCharacter(data),
+  onGenerateVisual: (payload) =>
+    apiRequest('/api/characters/generate-visual', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
   onSwitchCharacter: () => switchCharacter(),
   onLogout: () => logout(),
   onSendChat: (text) => socket?.emit('chat', text),
@@ -33,15 +53,77 @@ const ui = new UIController({
   onUnequipItem: (slot) => socket?.emit('unequipItem', { slot }),
   onUseConsumable: (itemIndex) => socket?.emit('useConsumable', { itemIndex }),
   onAssignHotbar: (slot, skillId) => socket?.emit('assignHotbar', { slot, skillId }),
-  onAllocateStat: (stat) => socket?.emit('allocateStat', { stat })
+  onAllocateStat: (stat) => socket?.emit('allocateStat', { stat }),
+  onAcceptQuest: (questId) => socket?.emit('quest:accept', { questId }),
+  onTurnInQuest: (questId) => socket?.emit('quest:turnin', { questId }),
+  onShopBuy: (npcId, itemId) => socket?.emit('shop:buy', { npcId, itemId }),
+  onShopSell: (npcId, itemIndex) => socket?.emit('shop:sell', { npcId, itemIndex }),
+  onToggleShake: () => {
+    const next = !renderer.isShakeEnabled();
+    renderer.setShakeEnabled(next);
+    return next;
+  },
+  isShakeEnabled: () => renderer.isShakeEnabled()
 });
 
 const input = new InputController({
   onInputChange: (dirs) => socket?.emit('input', dirs),
   onAttack: () => socket?.emit('attack'),
   onUseSkill: (slot) => socket?.emit('useSkill', { slot }),
+  onInteract: () => {
+    if (state.nearNpc) {
+      socket?.emit('npc:interact', { npcId: state.nearNpc.id });
+    } else if (state.nearDoor) {
+      socket?.emit('portal:interact', { portalId: state.nearDoor.id });
+    }
+  },
   onTogglePanel: (name) => ui.togglePanel(name),
-  onClosePanels: () => ui.closePanels()
+  onClosePanels: () => ui.closePanels(),
+  onToggleDevMode: () => toggleDevMode()
+});
+
+function toggleDevMode() {
+  state.devMode.enabled = !state.devMode.enabled;
+  state.devMode.dragging = false;
+  state.devMode.dragRect = null;
+  ui.showMapToast(state.devMode.enabled ? 'Modo Construtor de Mapas ATIVADO (F9)' : 'Modo Construtor DESATIVADO');
+}
+
+const gameCanvas = document.getElementById('game-canvas');
+gameCanvas.addEventListener('pointermove', (e) => {
+  if (!state.devMode.enabled || !state.map) return;
+  const pt = renderer.screenToWorld(e.clientX, e.clientY);
+  state.devMode.cursorX = Math.max(0, Math.min(state.map.width, pt.x));
+  state.devMode.cursorY = Math.max(0, Math.min(state.map.height, pt.y));
+  if (state.devMode.dragging) {
+    const x = Math.min(state.devMode.startX, state.devMode.cursorX);
+    const y = Math.min(state.devMode.startY, state.devMode.cursorY);
+    const w = Math.abs(state.devMode.cursorX - state.devMode.startX);
+    const h = Math.abs(state.devMode.cursorY - state.devMode.startY);
+    state.devMode.dragRect = { x, y, w, h };
+  }
+});
+
+gameCanvas.addEventListener('pointerdown', (e) => {
+  if (!state.devMode.enabled || !state.map || e.button !== 0) return;
+  const pt = renderer.screenToWorld(e.clientX, e.clientY);
+  state.devMode.dragging = true;
+  state.devMode.startX = Math.max(0, Math.min(state.map.width, pt.x));
+  state.devMode.startY = Math.max(0, Math.min(state.map.height, pt.y));
+  state.devMode.dragRect = { x: state.devMode.startX, y: state.devMode.startY, w: 0, h: 0 };
+});
+
+window.addEventListener('pointerup', () => {
+  if (!state.devMode.enabled || !state.devMode.dragging) return;
+  state.devMode.dragging = false;
+  const r = state.devMode.dragRect;
+  if (r && r.w >= 6 && r.h >= 6) {
+    const snippet = JSON.stringify({ x: r.x, y: r.y, w: r.w, h: r.h });
+    navigator.clipboard?.writeText(snippet).catch(() => {});
+    state.devMode.lastCopied = true;
+    ui.showMapToast(`Collider copiado: ${snippet}`);
+    setTimeout(() => { state.devMode.lastCopied = false; }, 2200);
+  }
 });
 
 function getLocalPlayer() {
@@ -74,6 +156,8 @@ async function apiRequest(url, options = {}) {
 async function loadGameData() {
   try {
     const data = await apiRequest('/api/game-data', { headers: {} });
+    state.questsList = data.quests || [];
+    state.itemsById = Object.fromEntries((data.items || []).map((i) => [i.id, i]));
     ui.setGameData(data);
     if (data.currentSky) state.sky = data.currentSky;
   } catch (err) {
@@ -141,6 +225,10 @@ function disconnectSocket() {
   state.myId = null;
   state.map = null;
   state.players = [];
+  state.npcs = [];
+  state.nearNpc = null;
+  state.nearDoor = null;
+  ui.updateNearbyInteractable({ npc: null, door: null });
   state.enemies = [];
   state.projectiles = [];
   state.turrets = [];
@@ -166,10 +254,12 @@ function connectToWorld(characterId) {
     ui.setSelectError(msg);
   });
 
-  socket.on('enterWorld', ({ map, player, players, sky }) => {
+  socket.on('enterWorld', ({ map, player, players, npcs, sky }) => {
     state.myId = player.id;
     state.map = map;
     state.players = players || [player];
+    state.npcs = npcs || [];
+    state.nearNpc = null;
     state.enemies = [];
     state.projectiles = [];
     state.turrets = [];
@@ -183,10 +273,16 @@ function connectToWorld(characterId) {
     ui.showMapToast(`${map.nome} · ${map.safeZone ? 'Zona Segura' : 'Zona de Aventura'}`);
   });
 
-  socket.on('mapChanged', ({ map, player, players, sky }) => {
+  socket.on('mapChanged', ({ map, player, players, npcs, sky }) => {
+    ui.triggerSceneFade();
     state.myId = player.id;
     state.map = map;
     state.players = players || [player];
+    state.npcs = npcs || [];
+    state.nearNpc = null;
+    state.nearDoor = null;
+    ui.updateNearbyInteractable({ npc: null, door: null });
+    ui.closePanels();
     state.enemies = [];
     state.projectiles = [];
     state.turrets = [];
@@ -195,6 +291,10 @@ function connectToWorld(characterId) {
 
     syncHud();
     ui.showMapToast(`${map.nome} · ${map.safeZone ? 'Zona Segura' : 'Zona de Aventura'}`);
+  });
+
+  socket.on('npc:dialogue', (payload) => {
+    ui.openNpcDialogue(payload);
   });
 
   socket.on('mapState', ({ mapId, sky, players, enemies, projectiles, turrets, zones }) => {
@@ -227,6 +327,7 @@ function connectToWorld(characterId) {
 
   socket.on('errorMsg', (msg) => ui.showErrorToast(msg));
   socket.on('chat', (msg) => ui.appendChat(msg));
+  socket.on('devMode:toggle', () => toggleDevMode());
 
   socket.on('forceLogout', (reason) => {
     logout(reason || 'Sessão encerrada.');
@@ -248,19 +349,74 @@ function logout(message = '') {
 }
 
 let lastFrame = performance.now();
+function updateNearbyNpc() {
+  const me = getLocalPlayer();
+  if (!me) {
+    if (state.nearNpc || state.nearDoor) {
+      state.nearNpc = null;
+      state.nearDoor = null;
+      ui.updateNearbyInteractable({ npc: null, door: null });
+    }
+    return;
+  }
+
+  let closestNpc = null;
+  let bestNpcDist = 104;
+  for (const npc of state.npcs || []) {
+    const dist = Math.hypot(me.x - npc.x, me.y - npc.y);
+    if (dist <= bestNpcDist) {
+      bestNpcDist = dist;
+      closestNpc = npc;
+    }
+  }
+
+  let closestDoor = null;
+  let bestDoorDist = 92;
+  for (const portal of (state.map && state.map.portals) || []) {
+    if (portal.type !== 'door') continue;
+    const cx = portal.x + portal.w / 2;
+    const cy = portal.y + portal.h / 2;
+    const dist = Math.hypot(me.x - cx, me.y - cy);
+    if (dist <= bestDoorDist) {
+      bestDoorDist = dist;
+      closestDoor = portal;
+    }
+  }
+
+  const prevNpcId = state.nearNpc ? state.nearNpc.id : null;
+  const nextNpcId = closestNpc ? closestNpc.id : null;
+  const prevDoorId = state.nearDoor ? state.nearDoor.id : null;
+  const nextDoorId = closestDoor ? closestDoor.id : null;
+
+  if (prevNpcId !== nextNpcId || prevDoorId !== nextDoorId) {
+    state.nearNpc = closestNpc;
+    state.nearDoor = closestDoor;
+    ui.updateNearbyInteractable({ npc: closestNpc, door: closestDoor });
+  }
+}
+
 function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
+  updateNearbyNpc();
+  const me = getLocalPlayer();
+
   renderer.render({
     map: state.map,
     players: state.players,
+    npcs: state.npcs,
+    localPlayer: me,
+    questsList: state.questsList,
+    itemsById: state.itemsById,
+    nearNpcId: state.nearNpc ? state.nearNpc.id : null,
     enemies: state.enemies,
     projectiles: state.projectiles,
     turrets: state.turrets,
     zones: state.zones,
     myId: state.myId,
     sky: state.sky,
+    devMode: state.devMode,
     dt,
     now
   });

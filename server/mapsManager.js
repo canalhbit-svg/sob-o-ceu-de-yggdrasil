@@ -5,6 +5,7 @@ const path = require('path');
 
 const MAPS_DIR = path.join(__dirname, '..', 'data', 'maps');
 const DEFAULT_MAP_ID = 'porto_valenmar';
+const STARTER_MAP_ID = 'taberna_ancora_dourada';
 
 class MapsManager {
   constructor() {
@@ -34,6 +35,10 @@ class MapsManager {
 
   getDefaultMapId() {
     return DEFAULT_MAP_ID;
+  }
+
+  getStarterMapId() {
+    return this.maps.has(STARTER_MAP_ID) ? STARTER_MAP_ID : DEFAULT_MAP_ID;
   }
 
   getMap(mapId) {
@@ -66,6 +71,12 @@ class MapsManager {
 
     if (map.caixaMisteriosa && this.circleIntersectsRect(x, y, radius * 0.85, map.caixaMisteriosa)) {
       return false;
+    }
+
+    for (const collider of map.colliders || []) {
+      if (this.circleIntersectsRect(x, y, radius * 0.85, collider)) {
+        return false;
+      }
     }
 
     for (const obstacle of map.obstacles || []) {
@@ -109,6 +120,25 @@ class MapsManager {
     return null;
   }
 
+  findNearbyDoor(entity, maxDist = 92) {
+    const map = this.getMap(entity.mapId);
+    if (!map || !Array.isArray(map.portals)) return null;
+
+    let closest = null;
+    let best = maxDist;
+    for (const portal of map.portals) {
+      if (portal.type !== 'door') continue;
+      const cx = portal.x + portal.w / 2;
+      const cy = portal.y + portal.h / 2;
+      const dist = Math.hypot(entity.x - cx, entity.y - cy);
+      if (dist <= best) {
+        best = dist;
+        closest = portal;
+      }
+    }
+    return closest;
+  }
+
   joinMapRoom(socket, mapId) {
     socket.join(this.getRoomName(mapId));
   }
@@ -117,7 +147,7 @@ class MapsManager {
     socket.leave(this.getRoomName(mapId));
   }
 
-  teleportPlayer({ io, socket, player, portal, database, getPlayersInMap, serializePlayer, currentSky }) {
+  teleportPlayer({ io, socket, player, portal, database, getPlayersInMap, getNpcsInMap, serializePlayer, currentSky }) {
     const targetMap = this.maps.get(portal.targetMapId);
     if (!targetMap) return false;
 
@@ -138,6 +168,7 @@ class MapsManager {
       map: targetMap,
       player: serializePlayer(player),
       players: getPlayersInMap(targetMap.id),
+      npcs: getNpcsInMap ? getNpcsInMap(targetMap.id) : [],
       sky: currentSky
     });
 

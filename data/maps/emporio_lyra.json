@@ -1,0 +1,53 @@
+{
+  "id": "emporio_lyra",
+  "nome": "Empório & Boticário de Lyra",
+  "subtitulo": "Poções, Elixires e Suprimentos de Viagem",
+  "theme": "emporio",
+  "safeZone": true,
+  "isInterior": true,
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/emporio_lyra.jpg",
+  "spawn": { "x": 800, "y": 595 },
+  "colliders": [
+    { "x": 0, "y": 0, "w": 1600, "h": 155, "label": "Prateleiras Norte" },
+    { "x": 0, "y": 0, "w": 135, "h": 900, "label": "Estantes de Frascos Oeste" },
+    { "x": 1465, "y": 0, "w": 135, "h": 900, "label": "Estantes de Pergaminhos Leste" },
+    { "x": 0, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Esquerda" },
+    { "x": 915, "y": 810, "w": 685, "h": 90, "label": "Parede Sul Direita" },
+    { "x": 540, "y": 155, "w": 520, "h": 150, "label": "Balcão de Alquimia" },
+    { "x": 310, "y": 425, "w": 170, "h": 120, "label": "Mesa de Ervas Oeste" },
+    { "x": 1120, "y": 425, "w": 170, "h": 120, "label": "Vitrine de Cristais Leste" }
+  ],
+  "portals": [
+    {
+      "id": "porta_sair_emporio",
+      "type": "door",
+      "label": "Sair para Porto Valenmar",
+      "x": 720,
+      "y": 815,
+      "w": 160,
+      "h": 65,
+      "targetMapId": "porto_valenmar",
+      "targetX": 649,
+      "targetY": 276,
+      "color": "#38bdf8"
+    }
+  ],
+  "decoracoes": {
+    "pocoesGlow": [
+      { "x": 265, "y": 245, "color": "#38bdf8" },
+      { "x": 395, "y": 455, "color": "#4ade80" },
+      { "x": 800, "y": 230, "color": "#c084fc" },
+      { "x": 1205, "y": 455, "color": "#f43f5e" },
+      { "x": 1345, "y": 245, "color": "#facc15" }
+    ],
+    "lustres": [
+      { "x": 560, "y": 380 },
+      { "x": 1040, "y": 380 }
+    ],
+    "postes": []
+  },
+  "waterZones": [],
+  "animatedProps": []
+}

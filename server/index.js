@@ -15,7 +15,10 @@ const database = require('./database');
 const MapsManager = require('./mapsManager');
 const { createInventorySystem } = require('./inventory');
 const { createCombatSystem } = require('./combat');
+const { createQuestSystem } = require('./quests');
+const { createShopSystem } = require('./shop');
 const { WorldEngine, xpForNextLevel } = require('./world');
+const visualGenerator = require('./visualGenerator');
 
 const PORT = Number(process.env.PORT) || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || 'yggdrasil_dev_secret_troque_no_env';
@@ -39,6 +42,9 @@ const BACKGROUNDS = loadDataJson('backgrounds.json');
 const ITEMS = loadDataJson('items.json');
 const SKILLS = loadDataJson('skills.json');
 const ENEMIES = loadDataJson('enemies.json');
+const NPCS = loadDataJson('npcs.json');
+const QUESTS = loadDataJson('quests.json');
+const WORLD_ATLAS = loadDataJson('world_atlas.json');
 
 const CLASSES_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 const RACES_BY_ID = Object.fromEntries(RACES.map((r) => [r.id, r]));
@@ -46,6 +52,8 @@ const BACKGROUNDS_BY_ID = Object.fromEntries(BACKGROUNDS.map((b) => [b.id, b]));
 const ITEMS_BY_ID = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
 const SKILLS_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 const ENEMIES_BY_ID = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
+const NPCS_BY_ID = Object.fromEntries(NPCS.map((n) => [n.id, n]));
+const QUESTS_BY_ID = Object.fromEntries(QUESTS.map((q) => [q.id, q]));
 
 const mapsManager = new MapsManager();
 
@@ -61,6 +69,23 @@ const combatSystem = createCombatSystem({
   skillsList: SKILLS,
   classesById: CLASSES_BY_ID
 });
+
+const questSystem = createQuestSystem({
+  questsList: QUESTS,
+  questsById: QUESTS_BY_ID,
+  itemsById: ITEMS_BY_ID,
+  inventorySystem
+});
+
+const shopSystem = createShopSystem({
+  npcsById: NPCS_BY_ID,
+  itemsById: ITEMS_BY_ID,
+  inventorySystem
+});
+
+function getNpcsInMap(mapId) {
+  return NPCS.filter((n) => n.mapId === mapId);
+}
 
 let skyStateId = 1;
 const activePlayers = new Map(); // socket.id -> runtime player
@@ -178,6 +203,8 @@ function createRuntimePlayer(socketId, character) {
     reputation: character.reputation,
     learnedSkills: Array.isArray(character.learnedSkills) ? [...character.learnedSkills] : [],
     hotbar: database.normalizeHotbar(character.hotbar),
+    quests: database.normalizeQuests(character.quests),
+    appearance: database.normalizeAppearance(character.appearance),
     stats: null,
     input: emptyInput(),
     buffs: {},
@@ -242,6 +269,7 @@ function serializePlayer(p, now = Date.now()) {
     facing: round1(p.facing),
     dead: Boolean(p.dead),
     respawnMs: p.dead ? Math.max(0, p.respawnAt - now) : 0,
+    swingMs: Math.max(0, (p.swingUntil || 0) - now),
     buffed: hasBuff,
     attributes: p.attributes,
     effectiveAttributes: p.stats ? p.stats.effectiveAttributes : p.attributes,
@@ -258,6 +286,8 @@ function serializePlayer(p, now = Date.now()) {
     reputation: p.reputation,
     learnedSkills: p.learnedSkills,
     hotbar: p.hotbar,
+    quests: p.quests,
+    appearance: p.appearance,
     cooldowns
   };
 }
@@ -277,6 +307,9 @@ app.get('/api/game-data', (_req, res) => {
     backgrounds: BACKGROUNDS,
     items: ITEMS,
     skills: SKILLS,
+    npcs: NPCS,
+    quests: QUESTS,
+    worldAtlas: WORLD_ATLAS,
     skyStates: SKY_STATES,
     currentSky: currentSky()
   });
@@ -384,7 +417,7 @@ app.post('/api/characters', requireJwt, async (req, res) => {
 
     const attributes = computeAttributes(background);
     const starter = inventorySystem.getStarterLoadout(cls.id);
-    const startMap = mapsManager.getMap(mapsManager.getDefaultMapId());
+    const startMap = mapsManager.getMap(mapsManager.getStarterMapId());
 
     const starterSkills = SKILLS.filter(
       (s) => s.allowedClasses.includes(cls.id) && s.minLevel <= 1 && !s.requiresTome
@@ -402,6 +435,11 @@ app.post('/api/characters', requireJwt, async (req, res) => {
     };
     const stats = inventorySystem.recalculatePlayerStats(tempPlayer);
 
+    const appearance = database.normalizeAppearance(req.body && req.body.appearance);
+    if (!req.body?.appearance?.outfitColor) {
+      appearance.outfitColor = cls.cor;
+    }
+
     const created = await database.createCharacter({
       accountId: req.account.id,
       name,
@@ -417,7 +455,8 @@ app.post('/api/characters', requireJwt, async (req, res) => {
       inventory: starter.inventory,
       equipment: starter.equipment,
       learnedSkills: starterSkills,
-      hotbar
+      hotbar,
+      appearance
     });
 
     return res.status(201).json({
@@ -429,6 +468,23 @@ app.post('/api/characters', requireJwt, async (req, res) => {
   }
 });
 
+app.post('/api/characters/generate-visual', requireJwt, async (req, res) => {
+  try {
+    const result = await visualGenerator.generateCharacterVisuals(req.body || {});
+    if (!result.ok) {
+      return res.json(result);
+    }
+    return res.json(result);
+  } catch (err) {
+    console.error('Erro em POST /api/characters/generate-visual:', err.message);
+    return res.json({
+      ok: false,
+      fallback: true,
+      error: 'Falha ao gerar visual sob demanda. Usando visual padrão da classe.'
+    });
+  }
+});
+
 // ================= WORLD & SOCKET.IO =================
 const world = new WorldEngine({
   io,
@@ -436,6 +492,8 @@ const world = new WorldEngine({
   mapsManager,
   inventorySystem,
   combatSystem,
+  questSystem,
+  getNpcsInMap,
   enemiesById: ENEMIES_BY_ID,
   itemsById: ITEMS_BY_ID,
   activePlayers,
@@ -513,6 +571,7 @@ io.on('connection', (socket) => {
     map,
     player: serializePlayer(runtimePlayer),
     players: world.getPlayersInMap(map.id),
+    npcs: getNpcsInMap(map.id),
     sky: currentSky()
   });
 
@@ -628,6 +687,187 @@ io.on('connection', (socket) => {
     syncPlayerToSocket(socket, player);
   });
 
+  function sendNpcDialogue(player, npcId) {
+    const npc = NPCS_BY_ID[npcId];
+    if (!npc || npc.mapId !== player.mapId) {
+      socket.emit('errorMsg', 'NPC não encontrado neste mapa.');
+      return;
+    }
+    if (Math.hypot(player.x - npc.x, player.y - npc.y) > 140) {
+      socket.emit('errorMsg', `Aproxime-se de ${npc.nome} para conversar.`);
+      return;
+    }
+
+    const skyGreeting =
+      (npc.dialogosPorCeu && npc.dialogosPorCeu[String(skyStateId)]) ||
+      (npc.dialogosPorCeu && npc.dialogosPorCeu['1']) ||
+      'Saudações, aventureiro.';
+
+    const qCtx = questSystem.getNpcQuestContext(player, npc.id);
+    let questPayload = null;
+    if (qCtx.quest) {
+      questPayload = {
+        status: qCtx.status,
+        id: qCtx.quest.id,
+        nome: qCtx.quest.nome,
+        descricao: qCtx.quest.descricao,
+        dialogo:
+          qCtx.status === 'turnin'
+            ? qCtx.quest.dialogoEntrega
+            : qCtx.status === 'available'
+              ? qCtx.quest.dialogoOferta
+              : qCtx.quest.dialogoProgresso,
+        recompensas: qCtx.quest.recompensas,
+        objetivos: qCtx.quest.objetivos.map((obj) => ({
+          ...obj,
+          current: questSystem.getObjectiveCount(player, qCtx.quest, obj)
+        }))
+      };
+    }
+
+    socket.emit('npc:dialogue', {
+      npc: {
+        id: npc.id,
+        nome: npc.nome,
+        titulo: npc.titulo,
+        role: npc.role,
+        isObject: Boolean(npc.isObject),
+        opensAtlas: Boolean(npc.opensAtlas),
+        opcoesDialogo: Array.isArray(npc.opcoesDialogo) ? npc.opcoesDialogo : [],
+        shopItems: npc.shopItems || []
+      },
+      sky: currentSky(),
+      greeting: skyGreeting,
+      quest: questPayload
+    });
+  }
+
+  socket.on('npc:interact', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const npcId = typeof payload === 'string' ? payload : payload && payload.npcId;
+    sendNpcDialogue(player, npcId);
+  });
+
+  socket.on('portal:interact', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player || player.dead) return;
+    const now = Date.now();
+    if (now < (player.portalCooldownUntil || 0)) return;
+    const door = mapsManager.findNearbyDoor(player, 98);
+    if (!door) return;
+    if (payload && payload.portalId && door.id !== payload.portalId) return;
+    mapsManager.teleportPlayer({
+      io,
+      socket,
+      player,
+      portal: door,
+      database,
+      getPlayersInMap: (mid) => world.getPlayersInMap(mid, now),
+      getNpcsInMap,
+      serializePlayer: (p) => serializePlayer(p, now),
+      currentSky: currentSky()
+    });
+  });
+
+  function findNearbyQuestGiver(player, quest) {
+    const candidateIds = [quest.npcId, quest.boardNpcId].filter(Boolean);
+    for (const id of candidateIds) {
+      const n = NPCS_BY_ID[id];
+      if (n && n.mapId === player.mapId && Math.hypot(player.x - n.x, player.y - n.y) <= 155) {
+        return n;
+      }
+    }
+    return null;
+  }
+
+  socket.on('quest:accept', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const questId = typeof payload === 'string' ? payload : payload && payload.questId;
+    const quest = QUESTS_BY_ID[questId];
+    const npc = quest && findNearbyQuestGiver(player, quest);
+    if (!npc) {
+      socket.emit('errorMsg', 'Aproxime-se do NPC ou mural para aceitar a missão.');
+      return;
+    }
+
+    const res = questSystem.acceptQuest(player, questId);
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+
+    savePlayerSafe(player);
+    syncPlayerToSocket(socket, player);
+    socket.emit('chat', {
+      system: true,
+      text: `[Nova Missão] "${res.quest.nome}" aceita! ${res.quest.descricao}`
+    });
+    sendNpcDialogue(player, npc.id);
+  });
+
+  socket.on('quest:turnin', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const questId = typeof payload === 'string' ? payload : payload && payload.questId;
+    const quest = QUESTS_BY_ID[questId];
+    const npc = quest && findNearbyQuestGiver(player, quest);
+    if (!npc) {
+      socket.emit('errorMsg', 'Aproxime-se do NPC ou mural para entregar a missão.');
+      return;
+    }
+
+    const res = questSystem.turnInQuest(player, questId, {
+      grantXp: (p, amount, now) => world.grantXp(p, amount, now, { applyMultiplier: false }),
+      now: Date.now()
+    });
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+
+    savePlayerSafe(player);
+    syncPlayerToSocket(socket, player);
+    socket.emit('chat', {
+      system: true,
+      text: `[Missão Entregue] "${res.quest.nome}" concluída! Recompensas: ${res.summary}.`
+    });
+    sendNpcDialogue(player, npc.id);
+  });
+
+  socket.on('shop:buy', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const res = shopSystem.buyItem(player, payload && payload.npcId, payload && payload.itemId);
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+    savePlayerSafe(player);
+    syncPlayerToSocket(socket, player);
+    socket.emit('chat', {
+      system: true,
+      text: `Você comprou ${res.item.nome} por ${res.price} Ouro.`
+    });
+  });
+
+  socket.on('shop:sell', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const res = shopSystem.sellItem(player, payload && payload.npcId, payload && payload.itemIndex);
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+    savePlayerSafe(player);
+    syncPlayerToSocket(socket, player);
+    socket.emit('chat', {
+      system: true,
+      text: `Você vendeu ${res.item.nome} por ${res.sellPrice} Ouro.`
+    });
+  });
+
   socket.on('chat', (rawText) => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
@@ -639,11 +879,15 @@ io.on('connection', (socket) => {
     player.lastChatAt = now;
 
     if (text.startsWith('/')) {
+      if (/^\/dev$/i.test(text)) {
+        socket.emit('devMode:toggle');
+        return;
+      }
       const match = text.match(/^\/ceu\s+([123])$/i);
       if (!match) {
         socket.emit('chat', {
           system: true,
-          text: 'Comando inválido. Use /ceu 1, /ceu 2 ou /ceu 3.'
+          text: 'Comando inválido. Use /ceu 1, /ceu 2, /ceu 3 ou /dev.'
         });
         return;
       }

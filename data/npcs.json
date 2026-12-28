@@ -1,0 +1,333 @@
+[
+  {
+    "id": "mestre_cais",
+    "nome": "Mestre Torin do Cais",
+    "titulo": "Capitão do Porto",
+    "mapId": "porto_valenmar",
+    "x": 800,
+    "y": 605,
+    "role": "quest",
+    "cor": "#d97706",
+    "corDetalhe": "#fef3c7",
+    "questIds": ["quest_cais_piratas", "quest_pedra_safira"],
+    "dialogosPorCeu": {
+      "1": "Bons ventos sob o Céu Claro dos Deuses! Mas nem tudo está calmo: saqueadores invadiram o Cabo dos Naufrágios a leste.",
+      "2": "Olhe para o horizonte... Os Primeiros Sinais Sombrios já escurecem a copa de Yggdrasil. Precisamos limpar o Cabo antes que as marés piorem.",
+      "3": "Com esta Tempestade no Cume trovejando sobre nós, o cais corre perigo real! Preciso de aventureiros corajosos agora mesmo."
+    }
+  },
+  {
+    "id": "mercadora_valenmar",
+    "nome": "Lyra, Mercadora do Cais",
+    "titulo": "Comerciante de Suprimentos",
+    "mapId": "porto_valenmar",
+    "x": 655,
+    "y": 315,
+    "role": "shop",
+    "cor": "#db2777",
+    "corDetalhe": "#fde047",
+    "shopItems": [
+      "pocao_vida_menor",
+      "pocao_mana_menor",
+      "espada_curta",
+      "machado_grande",
+      "adaga_costeira",
+      "arco_curto",
+      "cajado_arcano",
+      "maca_ferro",
+      "besta_runica",
+      "manoplas_vento",
+      "escudo_madeira",
+      "vestes_tecido",
+      "couro_batido",
+      "elmo_couro",
+      "botas_viajante",
+      "amuleto_safira",
+      "lamina_valenmar",
+      "adaga_sombras",
+      "arco_longo",
+      "orbe_celeste",
+      "cota_malha",
+      "elmo_ferro",
+      "anel_mare"
+    ],
+    "dialogosPorCeu": {
+      "1": "Dia perfeito para negócios no cais! Trago poções frescas, armas e armaduras forjadas em Valenmar. Também compro seus espólios.",
+      "2": "O céu está fechando e os preços do mar ficam instáveis. Aproveite para reforçar seu equipamento antes de cruzar o portal.",
+      "3": "Mesmo sob relâmpagos minha tenda não fecha! Se vai enfrentar o Cabo nesta tempestade, leve poções extras."
+    }
+  },
+  {
+    "id": "guarda_portao",
+    "nome": "Sentinela da Caravana",
+    "titulo": "Guarda do Portal Leste",
+    "mapId": "porto_valenmar",
+    "x": 1210,
+    "y": 355,
+    "role": "guard",
+    "cor": "#2563eb",
+    "corDetalhe": "#e2e8f0",
+    "dialogosPorCeu": {
+      "1": "Atenção, viajante! Além do portal leste fica o Cabo dos Naufrágios, tomado por piratas e contrabandistas. Quando as estradas reabrirem, novas rotas levarão a Khar-Yggdras, Aethel-Sylva e outros reinos.",
+      "2": "Fique alerta ao atravessar para o Cabo dos Naufrágios. Com os sinais sombrios no céu, os saqueadores estão ainda mais ousados — e as caravanas para os reinos vizinhos aguardam escolta.",
+      "3": "A tempestade ruge no cume e os recifes do Cabo estão traiçoeiros! Lute com cautela lá fora; um dia estas estradas ligarão Valenmar às grandes cidades de Yggdrasil."
+    }
+  },
+  {
+    "id": "taverneiro_bram",
+    "nome": "Bram, o Taverneiro",
+    "titulo": "Estalajadeiro da Âncora Dourada",
+    "mapId": "taberna_ancora_dourada",
+    "x": 455,
+    "y": 315,
+    "role": "shop",
+    "cor": "#b45309",
+    "corDetalhe": "#fde047",
+    "shopItems": [
+      "hidromel_dourado",
+      "ensopado_porto",
+      "pocao_vida_menor",
+      "pocao_mana_menor"
+    ],
+    "dialogosPorCeu": {
+      "1": "Bem-vindo à Taberna Âncora Dourada, forasteiro! Sob o Céu Claro dos Deuses os navios trazem histórias de todo o continente — mas dizem que piratas invadiram o Cabo dos Naufrágios. Saia pela porta ao sul e fale com Mestre Torin no cais!",
+      "2": "Entre e aqueça-se junto à lareira! Os marinheiros sussurram sobre os Primeiros Sinais Sombrios no horizonte e uma carga estranha no cais. Passe lá fora para falar com Mestre Torin assim que estiver pronto.",
+      "3": "Que tempestade no cume de Yggdrasil! Aqui dentro o fogo nunca apaga, mas lá fora o mar está furioso. Leve um ensopado quente ou hidromel na mochila antes de sair pela porta ao sul para ajudar Mestre Torin no cais."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Sobre Porto Valenmar",
+        "resposta": "Porto Valenmar é o coração livre da Costa Sul. Além da minha taberna, temos a Forja de Dorn a oeste, o Empório de Lyra perto da fonte, a Guilda dos Aventureiros a leste e a Capitania do Porto na entrada da estrada."
+      },
+      {
+        "label": "Onde começar minha jornada?",
+        "resposta": "Atravesse a porta dupla ao sul para sair na praça! Depois siga até o cais falar com Mestre Torin ou visite a Comandante Serena na Guilda para pegar contratos de caça no Cabo dos Naufrágios."
+      }
+    ]
+  },
+  {
+    "id": "bardo_elias",
+    "nome": "Elias, o Bardo Errante",
+    "titulo": "Cronista das Estradas de Yggdrasil",
+    "mapId": "taberna_ancora_dourada",
+    "x": 1030,
+    "y": 530,
+    "role": "lore",
+    "cor": "#a855f7",
+    "corDetalhe": "#f3d58d",
+    "dialogosPorCeu": {
+      "1": "Ah, um rosto novo na Âncora Dourada! Quando o céu brilha azul sobre o monte, até meu alaúde afina sozinho. Quer ouvir versos sobre os seis grandes reinos?",
+      "2": "Percebeu as sombras cruzando o firmamento? Já vi esse presságio nas Terras Altas de Khar-Yggdras e nos Bosques de Sylvanor. Os antigos cronistas diziam que o céu avisa antes da terra tremer.",
+      "3": "Os trovões lá fora dão ritmo épico às minhas baladas! Fique perto do fogo e ouça o que existe além da Estrada da Falésia — um mundo imenso aguarda quem sobreviver à tempestade."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Fale sobre os Reinos Distantes",
+        "resposta": "Ao norte da Estrada da Falésia erguem-se as forjas de Khar-Yggdras e os Bosques de Sylvanor. A leste brilham as Dunas de Solis; no mar profundo dança a Marchetaria das Marés; e acima de tudo, gelados nas nuvens, repousam os Picos da Coroa Gélida."
+      },
+      {
+        "label": "Rumores do Porto",
+        "resposta": "Marinheiros juram que a caixa que brilha azul-safira no cais de Valenmar guarda algo quente como brasa viva. Dizem que o Capitão do Naufrágio roubou outra peça idêntica!"
+      }
+    ]
+  },
+  {
+    "id": "ferreiro_dorn",
+    "nome": "Mestre Dorn",
+    "titulo": "Ferreiro Anão da Armaria",
+    "mapId": "forja_valenmar",
+    "x": 800,
+    "y": 325,
+    "role": "shop",
+    "cor": "#ea580c",
+    "corDetalhe": "#cbd5e1",
+    "questIds": ["quest_sucata_dorn"],
+    "shopItems": [
+      "espada_curta",
+      "machado_grande",
+      "maca_ferro",
+      "lamina_valenmar",
+      "adaga_sombras",
+      "escudo_madeira",
+      "cota_malha",
+      "elmo_ferro",
+      "armadura_placas",
+      "machado_tempestade"
+    ],
+    "dialogosPorCeu": {
+      "1": "Hmph! Fogo quente, aço cantando! Bem-vindo à melhor bigorna da Costa de Valenmar. Se vai enfrentar os piratas do Cabo, não saia com lata enferrujada!",
+      "2": "O céu escureceu, mas minha fornalha só queima mais forte. Quando os sinais sombrios aparecem, todo aventureiro sábio reforça a cota de malha e afia a lâmina.",
+      "3": "Ouve esse trovão? Parece o martelo das forjas de Khar-Yggdras! Com o mar revolto, minhas entregas de ferro atrasaram — talvez você possa me ajudar."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Sobre sua Forja",
+        "resposta": "Aprendi o ofício nas Terras Altas de Khar-Yggdras antes de descer para a costa. Cada espada, elmo e placa aqui aguenta sal, tempestade e lâmina corsária."
+      },
+      {
+        "label": "Dica de Equipamentos",
+        "resposta": "Lembre-se: armas de duas mãos como o Machado Grande impedem o uso de escudo na mão secundária, mas compensam com força bruta. Evolua seus atributos na Ficha (C) para destravar aço de nível superior!"
+      }
+    ]
+  },
+  {
+    "id": "lyra_mercadora",
+    "nome": "Lyra, Alquimista & Mercadora",
+    "titulo": "Proprietária do Empório de Valenmar",
+    "mapId": "emporio_lyra",
+    "x": 800,
+    "y": 325,
+    "role": "shop",
+    "cor": "#db2777",
+    "corDetalhe": "#38bdf8",
+    "shopItems": [
+      "pocao_vida_menor",
+      "pocao_mana_menor",
+      "hidromel_dourado",
+      "cajado_arcano",
+      "besta_runica",
+      "arco_curto",
+      "arco_longo",
+      "orbe_celeste",
+      "vestes_tecido",
+      "couro_batido",
+      "elmo_couro",
+      "botas_viajante",
+      "amuleto_safira",
+      "anel_mare"
+    ],
+    "dialogosPorCeu": {
+      "1": "Entre, entre! Sinta o aroma de ervas de Sylvanor e especiarias de Solis. Preparei poções frescas e suprimentos de viagem para quem explorar o Cabo!",
+      "2": "Com os Primeiros Sinais Sombrios no céu, o brilho dos meus frascos de mana até pulsa mais intenso. Estoque poções antes de atravessar o portal leste.",
+      "3": "Tempestade no cume significa mar agitado e marinheiros feridos! Mantenho o Empório aberto sob qualquer relâmpago — venha reforçar sua mochila."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Sobre a Pedra Oval Azul-Safira",
+        "resposta": "Examinei fragmentos de brilho semelhante vindos da caixa selada no cais: o calor interno é constante, imune à água salgada e a qualquer ferramenta comum. Nenhum alquimista de Valenmar sabe o que despertará dela!"
+      },
+      {
+        "label": "Rotas Comerciais",
+        "resposta": "Antes dos piratas bloquearem o Cabo, minhas caravanas subiam pela Estrada da Falésia até Khar-Yggdras e navegavam até o Bazar das Especiarias em Solis. Assim que o Almirante Voss reabrir os portos, terei mercadorias raras!"
+      }
+    ]
+  },
+  {
+    "id": "comandante_serena",
+    "nome": "Comandante Serena",
+    "titulo": "Líder da Guilda dos Aventureiros",
+    "mapId": "guilda_valenmar",
+    "x": 1165,
+    "y": 335,
+    "role": "quest",
+    "cor": "#eab308",
+    "corDetalhe": "#f8fafc",
+    "questIds": ["quest_contrato_cabo"],
+    "dialogosPorCeu": {
+      "1": "Sentido, aventureiro! Bem-vindo à Guilda de Valenmar. Aqui registramos quem tem coragem de limpar as estradas e conquistar licença para explorar os seis reinos.",
+      "2": "O céu sombrio elevou o nível de alerta em toda a costa. Precisamos de veteranos cumprindo contratos de caça no Cabo dos Naufrágios todos os dias.",
+      "3": "Sob esta Tempestade no Cume, só os membros mais preparados da Guilda seguram a linha! Aceite um contrato no mural ou comigo e prove seu valor."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Licença para Outros Reinos",
+        "resposta": "Para viajar além da Costa de Valenmar rumo a Khar-Yggdras, Sylvanor e Solis, a Guilda exige reputação no porto e experiência em combate. Cumprir nossos contratos repetíveis acelera seu nível e sua fama!"
+      },
+      {
+        "label": "Como funcionam os Contratos?",
+        "resposta": "Nossos contratos de caça são repetíveis! Você pode aceitar comigo ou direto no Quadro de Contratos na parede norte, caçar os saqueadores no Cabo e voltar quantas vezes quiser por Ouro e XP."
+      }
+    ]
+  },
+  {
+    "id": "quadro_contratos",
+    "nome": "Quadro de Contratos",
+    "titulo": "Mural Oficial da Guilda",
+    "mapId": "guilda_valenmar",
+    "x": 640,
+    "y": 195,
+    "role": "board",
+    "isObject": true,
+    "cor": "#facc15",
+    "corDetalhe": "#fde047",
+    "questIds": ["quest_contrato_cabo"],
+    "dialogosPorCeu": {
+      "1": "Mural de madeira coberto de pergaminhos selados em cera dourada: contratos ativos de caça no Cabo dos Naufrágios com pagamento imediato em Ouro e XP.",
+      "2": "Avisos recentes pregados às pressas alertam para atividade redobrada de piratas sob os Primeiros Sinais Sombrios. Recompensas garantidas pela Guilda!",
+      "3": "Selo vermelho de emergência durante a Tempestade no Cume: todos os aventureiros aptos são convocados para conter o Cabo dos Naufrágios."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Ler Recompensas da Semana",
+        "resposta": "Contrato Ativo: Patrulha do Cabo (derrote 2 Piratas do Cabo e 2 Caranguejos de Recife) — Recompensa: 95 XP, 55 Ouro e +8 Reputação em Valenmar. Repetível!"
+      }
+    ]
+  },
+  {
+    "id": "almirante_voss",
+    "nome": "Almirante Voss",
+    "titulo": "Autoridade Marítima de Valenmar",
+    "mapId": "capitania_valenmar",
+    "x": 800,
+    "y": 308,
+    "role": "lore",
+    "cor": "#1d4ed8",
+    "corDetalhe": "#facc15",
+    "dialogosPorCeu": {
+      "1": "Saudações na Capitania do Porto. Mesmo sob o Céu Claro dos Deuses, mantenho nossas fragatas em prontidão: o Cabo dos Naufrágios precisa ser pacificado antes de reabrirmos a navegação ao sul.",
+      "2": "Olhe pelos vitrais — os Primeiros Sinais Sombrios já alteram as correntes da Marchetaria das Marés. Ordenei vigia dobrada no Farol Quebrado e na Estrada da Falésia.",
+      "3": "Esta Tempestade no Cume não é um temporal comum! Navios relataram relâmpagos convergindo sobre o Observatório Celeste no extremo norte. Precisamos de heróis fortes o quanto antes."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Sobre as Rotas Bloqueadas",
+        "resposta": "As estradas para a Vila de Brisa-Sal, a Estrada da Falésia e a navegação até a Ilha Livre estão sob escolta restrita. Converse com o Cartógrafo Tomás na mesa central para estudar todas as 54 regiões conhecidas."
+      },
+      {
+        "label": "Situação do Cais",
+        "resposta": "Mestre Torin coordena o cais lá fora. Se você o ajudar a recuperar a carga misteriosa do Cabo, Valenmar terá uma dívida eterna de gratidão com você."
+      }
+    ]
+  },
+  {
+    "id": "cartografo_tomas",
+    "nome": "Tomás, o Cartógrafo",
+    "titulo": "Guardião do Atlas dos Reinos",
+    "mapId": "capitania_valenmar",
+    "x": 985,
+    "y": 470,
+    "role": "atlas",
+    "opensAtlas": true,
+    "cor": "#0ea5e9",
+    "corDetalhe": "#fde047",
+    "dialogosPorCeu": {
+      "1": "Ah, um explorador! Acabei de atualizar as rotas marítimas e terrestres dos seis grandes reinos. Deseja consultar o Atlas do Mundo na mesa central?",
+      "2": "Com os sinais sombrios no céu, marquei em tinta prateada todas as passagens estratégicas entre Valenmar, Khar-Yggdras e Sylvanor. Abra o Atlas para conferir!",
+      "3": "Mesmo sob a tempestade, a cartografia não para! Veja no Atlas dos Reinos quais regiões já estão abertas e quais fronteiras se abrirão em breve."
+    },
+    "opcoesDialogo": [
+      {
+        "label": "Quantos locais existem no continente?",
+        "resposta": "Nosso Atlas registra 6 Grandes Reinos divididos em 54 locais — entre cidades, vilas, estradas, florestas, fortalezas e masmorras! Você também pode abri-lo a qualquer momento apertando a tecla M."
+      }
+    ]
+  },
+  {
+    "id": "mesa_mapa_mundi",
+    "nome": "Mesa do Mapa-Múndi",
+    "titulo": "Carta Náutica dos Seis Reinos",
+    "mapId": "capitania_valenmar",
+    "x": 800,
+    "y": 545,
+    "role": "atlas",
+    "isObject": true,
+    "opensAtlas": true,
+    "cor": "#38bdf8",
+    "corDetalhe": "#facc15",
+    "dialogosPorCeu": {
+      "1": "Um imenso pergaminho iluminado sobre a mesa central exibe os 6 Reinos sob o Céu de Yggdrasil, com miniaturas de navios e rotas marcadas em ouro.",
+      "2": "O mapa-múndi revela os caminhos entre a Costa de Valenmar, Khar-Yggdras, Sylvanor, Solis, a Marchetaria das Marés e os Picos da Coroa Gélida.",
+      "3": "Sob a luz azulada da tempestade, os marcadores dos 54 locais do continente cintilam sobre a mesa cartográfica."
+    }
+  }
+]

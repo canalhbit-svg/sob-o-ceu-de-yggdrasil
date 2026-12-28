@@ -1,0 +1,127 @@
+[
+  {
+    "id": "quest_cais_piratas",
+    "nome": "Limpeza no Cabo dos Naufrágios",
+    "npcId": "mestre_cais",
+    "prereqQuestId": null,
+    "descricao": "Atravesse o portal leste para o Cabo dos Naufrágios, derrote 3 Piratas do Cabo e 2 Contrabandistas e retorne a Mestre Torin.",
+    "objetivos": [
+      {
+        "id": "kill_pirata",
+        "tipo": "kill",
+        "enemyId": "pirata_cabo",
+        "label": "Pirata do Cabo",
+        "required": 3
+      },
+      {
+        "id": "kill_contrabandista",
+        "tipo": "kill",
+        "enemyId": "contrabandista",
+        "label": "Contrabandista",
+        "required": 2
+      }
+    ],
+    "recompensas": {
+      "xp": 80,
+      "gold": 45,
+      "reputation": { "valenmar": 10 },
+      "classLevel3Gear": false
+    },
+    "dialogoOferta": "Os piratas e contrabandistas estão bloqueando os barcos que chegam pelo Cabo dos Naufrágios. Derrote 3 Piratas do Cabo e 2 Contrabandistas e volte aqui — pago bem pelo serviço.",
+    "dialogoProgresso": "O Cabo dos Naufrágios fica logo após o portal leste. Volte assim que tiver dado conta dos 3 Piratas do Cabo e 2 Contrabandistas.",
+    "dialogoEntrega": "Excelente trabalho! O cais já respira mais aliviado. Aqui está sua recompensa — e fale comigo novamente, pois descobri algo estranho entre as cargas saqueadas."
+  },
+  {
+    "id": "quest_pedra_safira",
+    "nome": "A Carga Quente do Cabo",
+    "npcId": "mestre_cais",
+    "prereqQuestId": "quest_cais_piratas",
+    "descricao": "Derrote o mini-chefe Capitão do Naufrágio no Cabo dos Naufrágios para recuperar a Pedra Oval Azul-Safira e leve-a a Mestre Torin.",
+    "objetivos": [
+      {
+        "id": "kill_capitao",
+        "tipo": "kill",
+        "enemyId": "capitao_naufragio",
+        "label": "Capitão do Naufrágio",
+        "required": 1
+      },
+      {
+        "id": "item_pedra",
+        "tipo": "item",
+        "itemId": "pedra_oval_safira",
+        "label": "Pedra Oval Azul-Safira",
+        "required": 1
+      }
+    ],
+    "recompensas": {
+      "xp": 180,
+      "gold": 100,
+      "reputation": { "valenmar": 25 },
+      "classLevel3Gear": true
+    },
+    "dialogoOferta": "Os vigias relataram que o Capitão do Naufrágio roubou uma carga selada idêntica à caixa brilhante do nosso cais: uma Pedra Oval Azul-Safira, misteriosamente quente ao toque e indestrutível. Derrote o Capitão no Cabo e traga a pedra de volta!",
+    "dialogoProgresso": "O Capitão do Naufrágio ronda os destroços no lado leste do Cabo dos Naufrágios. Traga a Pedra Oval Azul-Safira em segurança.",
+    "dialogoEntrega": "Pelos céus de Yggdrasil... ela pulsa com um calor ancestral! Você salvou uma relíquia valiosíssima para Valenmar. Receba ouro, honra no porto e este equipamento especial para sua jornada!"
+  },
+  {
+    "id": "quest_sucata_dorn",
+    "nome": "Ferro dos Naufrágios",
+    "npcId": "ferreiro_dorn",
+    "prereqQuestId": null,
+    "repeatable": false,
+    "descricao": "Derrote Piratas do Cabo e Contrabandistas no Cabo dos Naufrágios para recuperar 3 unidades de Minério e Sucata Naval para Mestre Dorn na Forja.",
+    "objetivos": [
+      {
+        "id": "item_sucata",
+        "tipo": "item",
+        "itemId": "sucata_metalica",
+        "dropFromEnemies": ["pirata_cabo", "contrabandista"],
+        "label": "Minério e Sucata Naval",
+        "required": 3
+      }
+    ],
+    "recompensas": {
+      "xp": 110,
+      "gold": 65,
+      "reputation": { "valenmar": 12, "khar_yggdras": 5 },
+      "classLevel3Gear": false
+    },
+    "dialogoOferta": "Os saqueadores do Cabo pilharam um carregamento de cravos de aço e minério de Khar-Yggdras! Traga-me 3 peças de Minério e Sucata Naval dos piratas e contrabandistas lá fora que eu te pago em ouro vivo!",
+    "dialogoProgresso": "Ainda preciso de 3 peças de Minério e Sucata Naval. Os Piratas do Cabo e Contrabandistas carregam esse metal no Cabo dos Naufrágios.",
+    "dialogoEntrega": "Aí sim! Aço de primeira qualidade! Já vou jogar isso na fornalha. Pegue seu pagamento e minha recomendação entre os ferreiros de Khar-Yggdras!"
+  },
+  {
+    "id": "quest_contrato_cabo",
+    "nome": "Contrato da Guilda: Patrulha do Cabo",
+    "npcId": "comandante_serena",
+    "boardNpcId": "quadro_contratos",
+    "prereqQuestId": null,
+    "repeatable": true,
+    "descricao": "Contrato repetível da Guilda: derrote 2 Piratas do Cabo e 2 Caranguejos de Recife no Cabo dos Naufrágios e entregue na Guilda dos Aventureiros.",
+    "objetivos": [
+      {
+        "id": "bounty_pirata",
+        "tipo": "kill",
+        "enemyId": "pirata_cabo",
+        "label": "Pirata do Cabo",
+        "required": 2
+      },
+      {
+        "id": "bounty_caranguejo",
+        "tipo": "kill",
+        "enemyId": "caranguejo_recife",
+        "label": "Caranguejo de Recife",
+        "required": 2
+      }
+    ],
+    "recompensas": {
+      "xp": 95,
+      "gold": 55,
+      "reputation": { "valenmar": 8 },
+      "classLevel3Gear": false
+    },
+    "dialogoOferta": "Contrato aberto pela Guilda: patrulhe o Cabo dos Naufrágios, abata 2 Piratas do Cabo e 2 Caranguejos de Recife e retorne para receber a bolsa de ouro. Pode repetir quantas vezes desejar!",
+    "dialogoProgresso": "Contrato em andamento: conclua a caça de 2 Piratas do Cabo e 2 Caranguejos de Recife no Cabo dos Naufrágios e volte ao Salão da Guilda.",
+    "dialogoEntrega": "Missão cumprida com louvor! Aqui está o pagamento da Guilda — e saiba que há sempre novos contratos no mural quando quiser caçar novamente."
+  }
+]

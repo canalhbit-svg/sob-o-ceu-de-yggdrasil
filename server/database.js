@@ -20,6 +20,81 @@ const DEFAULT_REPUTATION_OBJ = {
   vael_korr: 0
 };
 
+const DEFAULT_QUESTS_OBJ = {
+  active: {},
+  completed: []
+};
+
+const DEFAULT_APPEARANCE_OBJ = {
+  gender: 'm',
+  bodyType: 'masculino',
+  faceStyle: 'jovem',
+  hueShift: 'original',
+  auraColor: 'none',
+  skinColor: '#f1c29b',
+  hairStyle: 'curto',
+  hairColor: '#3b2416',
+  eyeColor: '#2563eb',
+  outfitColor: '#2563eb',
+  capeColor: '#7f1d1d',
+  extra: 'nenhum',
+  customSpriteUrl: null,
+  portraitUrl: null
+};
+
+const VALID_GENDERS = new Set(['m', 'f']);
+const VALID_BODY_TYPES = new Set(['masculino', 'feminino', 'robusto', 'esguio']);
+const VALID_FACE_STYLES = new Set(['jovem', 'veterano', 'nobre', 'selvagem']);
+const VALID_HUE_SHIFTS = new Set(['original', 'safira', 'carmesim', 'esmeralda', 'ouro', 'crepusculo']);
+const VALID_HAIR_STYLES = new Set(['careca', 'curto', 'longo', 'tranca', 'moicano', 'coque', 'capuz']);
+const VALID_EXTRAS = new Set(['nenhum', 'cicatriz', 'barba', 'bandana', 'tiara']);
+
+function sanitizeCustomAssetUrl(val, prefix) {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  const re = new RegExp(`^${prefix.replace(/\//g, '\\/')}[a-f0-9]{8,32}\\.png$`);
+  return re.test(trimmed) ? trimmed : null;
+}
+
+function sanitizeHexColor(val, fallback) {
+  if (val === 'none') return 'none';
+  if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) {
+    return val.trim();
+  }
+  return fallback;
+}
+
+function normalizeAppearance(raw) {
+  const parsed = parseJsonSafe(raw, {});
+  const src = parsed && typeof parsed === 'object' ? parsed : {};
+  const bodyType = VALID_BODY_TYPES.has(src.bodyType)
+    ? src.bodyType
+    : src.gender === 'f'
+      ? 'feminino'
+      : DEFAULT_APPEARANCE_OBJ.bodyType;
+  const gender = VALID_GENDERS.has(src.gender)
+    ? src.gender
+    : bodyType === 'feminino'
+      ? 'f'
+      : 'm';
+  return {
+    gender,
+    bodyType,
+    faceStyle: VALID_FACE_STYLES.has(src.faceStyle) ? src.faceStyle : DEFAULT_APPEARANCE_OBJ.faceStyle,
+    hueShift: VALID_HUE_SHIFTS.has(src.hueShift) ? src.hueShift : DEFAULT_APPEARANCE_OBJ.hueShift,
+    auraColor: sanitizeHexColor(src.auraColor, DEFAULT_APPEARANCE_OBJ.auraColor),
+    skinColor: sanitizeHexColor(src.skinColor, DEFAULT_APPEARANCE_OBJ.skinColor),
+    hairStyle: VALID_HAIR_STYLES.has(src.hairStyle) ? src.hairStyle : DEFAULT_APPEARANCE_OBJ.hairStyle,
+    hairColor: sanitizeHexColor(src.hairColor, DEFAULT_APPEARANCE_OBJ.hairColor),
+    eyeColor: sanitizeHexColor(src.eyeColor, DEFAULT_APPEARANCE_OBJ.eyeColor),
+    outfitColor: sanitizeHexColor(src.outfitColor, DEFAULT_APPEARANCE_OBJ.outfitColor),
+    capeColor: sanitizeHexColor(src.capeColor, DEFAULT_APPEARANCE_OBJ.capeColor),
+    extra: VALID_EXTRAS.has(src.extra) ? src.extra : DEFAULT_APPEARANCE_OBJ.extra,
+    customSpriteUrl: sanitizeCustomAssetUrl(src.customSpriteUrl, '/assets/sprites/custom/'),
+    portraitUrl: sanitizeCustomAssetUrl(src.portraitUrl, '/assets/portraits/custom/')
+  };
+}
+
 let supabase = null;
 const unsupportedColumns = new Set();
 
@@ -50,6 +125,14 @@ function normalizeHotbar(raw) {
   const arr = Array.isArray(parsed) ? parsed.slice(0, 4) : [];
   while (arr.length < 4) arr.push(null);
   return arr.map((v) => (typeof v === 'string' && v.trim() ? v : null));
+}
+
+function normalizeQuests(raw) {
+  const parsed = parseJsonSafe(raw, {});
+  return {
+    active: parsed && typeof parsed.active === 'object' && !Array.isArray(parsed.active) ? parsed.active : {},
+    completed: Array.isArray(parsed && parsed.completed) ? parsed.completed : []
+  };
 }
 
 function hydrateCharacter(row) {
@@ -93,7 +176,9 @@ function hydrateCharacter(row) {
       ...parseJsonSafe(row.reputation ?? row.reputation_json, {})
     },
     learnedSkills: parseJsonSafe(row.learned_skills ?? row.learned_skills_json, []),
-    hotbar: normalizeHotbar(row.hotbar ?? row.hotbar_json)
+    hotbar: normalizeHotbar(row.hotbar ?? row.hotbar_json),
+    quests: normalizeQuests(row.quests ?? row.quests_json),
+    appearance: normalizeAppearance(row.appearance ?? row.appearance_json)
   };
 }
 
@@ -265,7 +350,9 @@ async function createCharacter(charInput) {
     equipment: normalizeEquipment(charInput.equipment),
     reputation: DEFAULT_REPUTATION_OBJ,
     learned_skills: Array.isArray(charInput.learnedSkills) ? charInput.learnedSkills : [],
-    hotbar: normalizeHotbar(charInput.hotbar)
+    hotbar: normalizeHotbar(charInput.hotbar),
+    quests: normalizeQuests(charInput.quests || DEFAULT_QUESTS_OBJ),
+    appearance: normalizeAppearance(charInput.appearance)
   });
 
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -310,7 +397,9 @@ async function saveCharacter(player) {
     equipment: normalizeEquipment(player.equipment),
     reputation: player.reputation || DEFAULT_REPUTATION_OBJ,
     learned_skills: player.learnedSkills || [],
-    hotbar: normalizeHotbar(player.hotbar)
+    hotbar: normalizeHotbar(player.hotbar),
+    quests: normalizeQuests(player.quests),
+    appearance: normalizeAppearance(player.appearance)
   });
 
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -364,8 +453,11 @@ function closeDatabase() {
 
 module.exports = {
   DEFAULT_EQUIPMENT_OBJ,
+  DEFAULT_APPEARANCE_OBJ,
   normalizeEquipment,
   normalizeHotbar,
+  normalizeQuests,
+  normalizeAppearance,
   initDatabase,
   findAccountByUsername,
   createAccount,

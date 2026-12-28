@@ -1,68 +1,65 @@
 {
   "id": "cabo_dos_naufragios",
   "nome": "Cabo dos Naufrágios",
-  "subtitulo": "Zona de Aventura — Praia Rochosa e Recifes",
+  "subtitulo": "Zona de Aventura — Praia Rochosa e Acampamento Pirata",
   "theme": "naufragios",
   "safeZone": false,
-  "width": 800,
-  "height": 460,
-  "grassEndY": 118,
-  "seaStartY": 326,
-  "spawn": { "x": 60, "y": 230 },
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/cabo_dos_naufragios.jpg",
+  "spawn": { "x": 135, "y": 245 },
+  "terrain": {
+    "grassEndY": 250,
+    "seaStartY": 650
+  },
   "piers": [],
-  "obstacles": [
-    { "x": 240, "y": 135, "w": 74, "h": 34, "kind": "wreck" },
-    { "x": 535, "y": 215, "w": 92, "h": 42, "kind": "wreck" },
-    { "x": 420, "y": 96, "w": 46, "h": 32, "kind": "rock" }
+  "colliders": [
+    { "x": 0, "y": 0, "w": 465, "h": 155, "label": "Penhasco Noroeste" },
+    { "x": 0, "y": 320, "w": 235, "h": 215, "label": "Rochedo Oeste" },
+    { "x": 0, "y": 655, "w": 285, "h": 245, "label": "Mar e Pedras Sudoeste" },
+    { "x": 520, "y": 235, "w": 275, "h": 115, "label": "Platô Rochoso Central" },
+    { "x": 1115, "y": 85, "w": 360, "h": 120, "label": "Tendas do Acampamento" },
+    { "x": 1460, "y": 325, "w": 140, "h": 575, "label": "Penhasco Sudeste" },
+    { "x": 300, "y": 500, "w": 435, "h": 195, "label": "Casco do Navio Naufragado" },
+    { "x": 280, "y": 695, "w": 1320, "h": 205, "label": "Mar e Recifes Sul" },
+    { "x": 745, "y": 605, "w": 420, "h": 115, "label": "Mar Central" },
+    { "x": 1155, "y": 625, "w": 305, "h": 100, "label": "Recifes Leste" }
   ],
   "spawns": [
-    { "enemyId": "pirata_cabo", "x": 250, "y": 255 },
-    { "enemyId": "contrabandista", "x": 430, "y": 185 },
-    { "enemyId": "caranguejo_recife", "x": 490, "y": 292 },
-    { "enemyId": "capitao_naufragio", "x": 675, "y": 220 }
+    { "enemyId": "pirata_cabo", "x": 525, "y": 425 },
+    { "enemyId": "contrabandista", "x": 875, "y": 445 },
+    { "enemyId": "caranguejo_recife", "x": 1090, "y": 545 },
+    { "enemyId": "capitao_naufragio", "x": 1185, "y": 335 }
   ],
   "portals": [
     {
       "id": "portal_cabo_para_valenmar",
       "label": "← Porto Valenmar",
-      "x": 4,
-      "y": 192,
-      "w": 30,
-      "h": 76,
+      "x": 18,
+      "y": 190,
+      "w": 56,
+      "h": 92,
       "targetMapId": "porto_valenmar",
-      "targetX": 730,
-      "targetY": 230,
+      "targetX": 1385,
+      "targetY": 295,
       "color": "#eab967"
     }
   ],
   "decoracoes": {
-    "rochedos": [
-      { "x": 150, "y": 72, "r": 24 },
-      { "x": 188, "y": 64, "r": 18 },
-      { "x": 442, "y": 112, "r": 22 },
-      { "x": 690, "y": 82, "r": 26 },
-      { "x": 734, "y": 98, "r": 20 },
-      { "x": 146, "y": 302, "r": 17 },
-      { "x": 388, "y": 294, "r": 19 },
-      { "x": 698, "y": 290, "r": 22 }
-    ],
-    "recifes": [
-      { "x": 120, "y": 374, "rx": 48, "ry": 18 },
-      { "x": 310, "y": 405, "rx": 62, "ry": 22 },
-      { "x": 528, "y": 368, "rx": 54, "ry": 19 },
-      { "x": 695, "y": 412, "rx": 58, "ry": 20 }
-    ],
-    "destrocos": [
-      { "x": 240, "y": 135, "w": 74, "h": 34, "angle": -0.18, "mastro": true },
-      { "x": 535, "y": 215, "w": 92, "h": 42, "angle": 0.24, "mastro": true },
-      { "x": 612, "y": 356, "w": 66, "h": 24, "angle": -0.3, "mastro": false }
-    ],
-    "tabuas": [
-      { "x": 204, "y": 250, "angle": 0.4 },
-      { "x": 354, "y": 196, "angle": -0.3 },
-      { "x": 490, "y": 284, "angle": 0.2 },
-      { "x": 642, "y": 168, "angle": -0.5 }
-    ],
-    "fogueira": { "x": 348, "y": 254 }
-  }
+    "fogueira": { "x": 1272, "y": 274 },
+    "postes": [
+      { "x": 1082, "y": 245 },
+      { "x": 1078, "y": 356 },
+      { "x": 1222, "y": 374 }
+    ]
+  },
+  "waterZones": [
+    { "x": 0, "y": 655, "w": 285, "h": 245, "label": "Mar Sudoeste" },
+    { "x": 280, "y": 690, "w": 1320, "h": 210, "label": "Mar e Recifes Sul" },
+    { "x": 745, "y": 605, "w": 420, "h": 95, "label": "Mar Central" },
+    { "x": 1155, "y": 625, "w": 305, "h": 75, "label": "Recifes Leste" }
+  ],
+  "animatedProps": [
+    { "id": "naufragio_espuma", "x": 360, "y": 615, "w": 320, "h": 85, "anim": "bob", "speed": 0.7, "amplitude": 0.8 }
+  ]
 }

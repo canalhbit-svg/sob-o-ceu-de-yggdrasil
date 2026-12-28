@@ -1,10 +1,18 @@
 {
   "name": "Sob o Céu de Yggdrasil",
-  "short_name": "Yggdrasil RPG",
-  "description": "RPG multiplayer 2D em tempo real em Porto Valenmar.",
+  "short_name": "Yggdrasil",
+  "description": "Crônicas dos Cinco Reinos — RPG multiplayer 2D em tempo real.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09131e",
-  "theme_color": "#0b1724",
-  "orientation": "any"
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/assets/icon-yggdrasil.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }

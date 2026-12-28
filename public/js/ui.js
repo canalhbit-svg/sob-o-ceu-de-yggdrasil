@@ -1,3 +1,12 @@
+import {
+  drawSprite25DCharacter,
+  getRaceScaleInfo,
+  HUE_PRESETS,
+  AURA_PRESETS,
+  onSpriteLoaded,
+  preloadClassSprites
+} from './spriteRenderer.js';
+
 const SLOT_LABELS = {
   arma: 'Arma',
   secundaria: 'Secundária',
@@ -16,6 +25,49 @@ const ATTR_NAMES = {
   CAR: 'Carisma'
 };
 
+const CLASS_ICONS = {
+  barbaro: '🪓',
+  bardo: '🎵',
+  bruxo: '🔮',
+  clerigo: '✨',
+  druida: '🌿',
+  feiticeiro: '⚡',
+  guerreiro: '⚔️',
+  ladino: '🗡️',
+  mago: '🔥',
+  monge: '👊',
+  paladino: '🛡️',
+  patrulheiro: '🏹',
+  artifice: '⚙️'
+};
+
+const STARTER_WEAPON_PREVIEW = {
+  barbaro: 'machado',
+  bardo: 'espada',
+  bruxo: 'cajado',
+  clerigo: 'maca',
+  druida: 'cajado',
+  feiticeiro: 'cajado',
+  guerreiro: 'espada',
+  ladino: 'adaga',
+  mago: 'cajado',
+  monge: 'manopla',
+  paladino: 'espada',
+  patrulheiro: 'arco',
+  artifice: 'besta'
+};
+
+const HUE_KEYS = Object.keys(HUE_PRESETS);
+const SKIN_PALETTE = ['#f7dec8', '#f1c29b', '#d99b6c', '#9c6239', '#5c3821', '#4d7c4f', '#b91c1c', '#38bdf8', '#94a3b8', '#b45309', '#4d7c0f', '#334155'];
+const HAIR_PALETTE = ['#18181b', '#3b2416', '#92400e', '#eab308', '#dc2626', '#e2e8f0', '#38bdf8', '#7c3aed'];
+const RACE_SKIN_SUGGESTIONS = {
+  humano: '#f1c29b', anao: '#d99b6c', elfo: '#f7dec8', draconico: '#b45309',
+  golias: '#94a3b8', halfling: '#f1c29b', gnomo: '#f7dec8', orc: '#4d7c4f',
+  tiefling: '#b91c1c', aasimar: '#f7dec8', tabaxi: '#d99b6c', genasi: '#38bdf8',
+  tritao: '#38bdf8', firbolg: '#94a3b8', tortle: '#4d7c0f', kenku: '#334155',
+  aarakocra: '#f7dec8', minotauro: '#9c6239', metamorfo: '#94a3b8', forjado_belico: '#94a3b8'
+};
+
 export class UIController {
   constructor(callbacks) {
     this.cb = callbacks;
@@ -23,6 +75,10 @@ export class UIController {
     this.itemsById = {};
     this.skillsById = {};
     this.classesById = {};
+    this.questsList = [];
+    this.questsById = {};
+    this.activeShopNpc = null;
+    this.shopMode = 'buy';
     this.lastPlayer = null;
     this.activePanel = null;
     this.authMode = 'login';
@@ -56,8 +112,48 @@ export class UIController {
     this.previewStats = document.getElementById('preview-stats');
     this.previewRace = document.getElementById('preview-race');
     this.previewClass = document.getElementById('preview-class');
+    this.previewClassSkills = document.getElementById('preview-class-skills');
+    this.previewBg = document.getElementById('preview-bg');
+    this.previewScaleInfo = document.getElementById('preview-scale-info');
+    this.raceSearch = document.getElementById('race-search');
+    this.raceGrid = document.getElementById('race-grid');
+    this.appHairStyle = document.getElementById('app-hair-style');
+    this.bodyButtons = Array.from(document.querySelectorAll('[data-body]'));
+    this.faceButtons = Array.from(document.querySelectorAll('[data-face]'));
+    this.btnGenerateAiVisual = document.getElementById('btn-generate-ai-visual');
+    this.aiGenStatus = document.getElementById('ai-gen-status');
+    this.creatorPortraitCanvas = document.getElementById('creator-portrait-canvas');
+    this.creatorPortraitImg = document.getElementById('creator-portrait-img');
+    this.creatorStepTabs = Array.from(document.querySelectorAll('[data-creator-tab]'));
+    this.creatorPanes = Array.from(document.querySelectorAll('[data-creator-pane]'));
+    this.previewCanvas = document.getElementById('creator-preview-canvas');
+    this.previewCtx = this.previewCanvas ? this.previewCanvas.getContext('2d') : null;
+    this.rotButtons = Array.from(document.querySelectorAll('.mini-rot-btn'));
+    this.animButtons = Array.from(document.querySelectorAll('.mini-anim-btn'));
+    this.btnRandomVisual = document.getElementById('btn-random-visual');
+    this.previewDir = 'right';
+    this.previewAnim = 'idle';
+    this.previewRaf = null;
+    this.lastSlotCharacters = null;
+    this.lastMaxSlots = 3;
+    this.lastHudPortraitKey = '';
+    this.appearance = {
+      gender: 'm',
+      bodyType: 'masculino',
+      faceStyle: 'jovem',
+      hairStyle: 'curto',
+      hairColor: '#3b2416',
+      skinColor: '#f1c29b',
+      hueShift: 'original',
+      auraColor: 'none',
+      customSpriteUrl: null,
+      portraitUrl: null
+    };
 
     // HUD DOM
+    this.sceneFade = document.getElementById('scene-fade');
+    this.hudPortraitCanvas = document.getElementById('hud-portrait-canvas');
+    this.hudPortraitImg = document.getElementById('hud-portrait-img');
     this.hudName = document.getElementById('hud-name');
     this.hudLevel = document.getElementById('hud-level');
     this.hudIdentity = document.getElementById('hud-identity');
@@ -81,14 +177,44 @@ export class UIController {
     this.panels = {
       inventory: document.getElementById('panel-inventory'),
       skills: document.getElementById('panel-skills'),
-      sheet: document.getElementById('panel-sheet')
+      sheet: document.getElementById('panel-sheet'),
+      npc: document.getElementById('panel-npc'),
+      shop: document.getElementById('panel-shop'),
+      atlas: document.getElementById('panel-atlas')
     };
+    this.worldAtlas = null;
+    this.activeAtlasRealmId = 'all';
+    this.atlasMapSvg = document.getElementById('atlas-map-svg');
+    this.atlasSummary = document.getElementById('atlas-summary');
+    this.atlasRealmTabs = document.getElementById('atlas-realm-tabs');
+    this.atlasRealmDesc = document.getElementById('atlas-realm-desc');
+    this.atlasLocationsList = document.getElementById('atlas-locations-list');
+    this.npcDialogTopics = document.getElementById('npc-dialog-topics');
     this.equipSlotsGrid = document.getElementById('equip-slots-grid');
     this.bagItemsGrid = document.getElementById('bag-items-grid');
     this.skillsList = document.getElementById('skills-list');
     this.sheetPointsBanner = document.getElementById('sheet-points-banner');
     this.sheetAttrsGrid = document.getElementById('sheet-attrs-grid');
     this.sheetCombatStats = document.getElementById('sheet-combat-stats');
+    this.btnToggleShake = document.getElementById('btn-toggle-shake');
+
+    // Quest Tracker, NPC Dialogue & Shop DOM
+    this.questTracker = document.getElementById('quest-tracker');
+    this.qtTitle = document.getElementById('qt-title');
+    this.qtObjectives = document.getElementById('qt-objectives');
+    this.npcInteractBar = document.getElementById('npc-interact-bar');
+    this.npcInteractHint = document.getElementById('npc-interact-hint');
+    this.btnInteract = document.getElementById('btn-interact');
+    this.npcDialogName = document.getElementById('npc-dialog-name');
+    this.npcDialogTitle = document.getElementById('npc-dialog-title');
+    this.npcDialogGreeting = document.getElementById('npc-dialog-greeting');
+    this.npcQuestBox = document.getElementById('npc-quest-box');
+    this.npcDialogActions = document.getElementById('npc-dialog-actions');
+    this.shopTitle = document.getElementById('shop-title');
+    this.shopPlayerGold = document.getElementById('shop-player-gold');
+    this.shopTabBuy = document.getElementById('shop-tab-buy');
+    this.shopTabSell = document.getElementById('shop-tab-sell');
+    this.shopList = document.getElementById('shop-list');
 
     // Chat DOM
     this.chatBox = document.getElementById('chat-box');
@@ -119,24 +245,119 @@ export class UIController {
     document.getElementById('btn-game-logout').addEventListener('click', () => this.cb.onLogout());
 
     this.charRace.addEventListener('change', () => this.updateCreatorPreview());
-    this.charClass.addEventListener('change', () => this.updateCreatorPreview());
+    this.charClass.addEventListener('change', () => {
+      this.clearGeneratedVisualNote();
+      this.updateCreatorPreview();
+    });
     this.charBg.addEventListener('change', () => this.updateCreatorPreview());
+    this.raceSearch?.addEventListener('input', () => this.renderRaceGrid(this.raceSearch.value));
+
+    for (const rBtn of this.rotButtons) {
+      rBtn.addEventListener('click', () => {
+        this.previewDir = rBtn.dataset.rot;
+        for (const b of this.rotButtons) b.classList.toggle('active', b === rBtn);
+      });
+    }
+
+    for (const aBtn of this.animButtons) {
+      aBtn.addEventListener('click', () => {
+        this.previewAnim = aBtn.dataset.anim;
+        for (const b of this.animButtons) b.classList.toggle('active', b === aBtn);
+      });
+    }
+
+    for (const bBtn of this.bodyButtons) {
+      bBtn.addEventListener('click', () => {
+        const bodyType = bBtn.dataset.body || 'masculino';
+        this.appearance.bodyType = bodyType;
+        this.appearance.gender = bodyType === 'feminino' ? 'f' : 'm';
+        for (const b of this.bodyButtons) b.classList.toggle('active', b === bBtn);
+        this.clearGeneratedVisualNote();
+        this.drawCreatorPreviewSprite();
+        this.updateCreatorPortrait();
+      });
+    }
+
+    for (const fBtn of this.faceButtons) {
+      fBtn.addEventListener('click', () => {
+        this.appearance.faceStyle = fBtn.dataset.face || 'jovem';
+        for (const b of this.faceButtons) b.classList.toggle('active', b === fBtn);
+        this.clearGeneratedVisualNote();
+      });
+    }
+
+    this.appHairStyle?.addEventListener('change', () => {
+      this.appearance.hairStyle = this.appHairStyle.value;
+      this.clearGeneratedVisualNote();
+    });
+
+    this.btnGenerateAiVisual?.addEventListener('click', () => this.handleGenerateAiVisual());
+    this.btnRandomVisual?.addEventListener('click', () => this.randomizeVisual());
+
+    this.renderSwatches();
+    this.startPreviewLoop();
+
+    // Redraw portraits automatically as soon as any 2.5D PNG finishes loading
+    onSpriteLoaded(() => {
+      if (this.lastSlotCharacters && document.body.classList.contains('screen-select')) {
+        this.redrawSlotPortraits();
+      }
+      if (document.body.classList.contains('screen-creator')) {
+        this.updateCreatorPortrait();
+      }
+      if (this.lastPlayer && document.body.classList.contains('screen-game')) {
+        this.updateHudPortrait(this.lastPlayer, true);
+      }
+    });
+
+    for (const tabBtn of this.creatorStepTabs) {
+      tabBtn.addEventListener('click', () => this.setCreatorTab(tabBtn.dataset.creatorTab));
+    }
+    for (const jumpBtn of document.querySelectorAll('[data-jump-tab]')) {
+      jumpBtn.addEventListener('click', () => this.setCreatorTab(jumpBtn.dataset.jumpTab));
+    }
 
     this.creatorForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      const charName = this.charName.value.trim();
+      if (charName.length < 2) {
+        this.setCreatorTab('final');
+        this.charName.focus();
+        this.setCreatorError('Informe um nome com pelo menos 2 letras na aba 4.');
+        return;
+      }
       this.setCreatorError('');
       this.creatorSubmit.disabled = true;
       this.cb.onCreateCharacter({
-        name: this.charName.value.trim(),
+        name: charName,
         raceId: this.charRace.value,
         classId: this.charClass.value,
-        backgroundId: this.charBg.value
+        backgroundId: this.charBg.value,
+        appearance: { ...this.appearance }
       });
     });
 
     document.getElementById('btn-open-inv').addEventListener('click', () => this.togglePanel('inventory'));
     document.getElementById('btn-open-skills').addEventListener('click', () => this.togglePanel('skills'));
     document.getElementById('btn-open-sheet').addEventListener('click', () => this.togglePanel('sheet'));
+    document.getElementById('btn-open-atlas')?.addEventListener('click', () => this.togglePanel('atlas'));
+    if (this.btnToggleShake) {
+      const syncShakeLabel = (on) => {
+        this.btnToggleShake.textContent = `Tremor de Câmera: ${on ? 'Ligado' : 'Desligado'}`;
+      };
+      if (this.cb.isShakeEnabled) syncShakeLabel(this.cb.isShakeEnabled());
+      this.btnToggleShake.addEventListener('click', () => {
+        if (this.cb.onToggleShake) syncShakeLabel(this.cb.onToggleShake());
+      });
+    }
+    this.shopTabBuy.addEventListener('click', () => {
+      this.shopMode = 'buy';
+      this.renderShopPanel();
+    });
+    this.shopTabSell.addEventListener('click', () => {
+      this.shopMode = 'sell';
+      this.renderShopPanel();
+    });
 
     for (const btn of document.querySelectorAll('[data-close-panel]')) {
       btn.addEventListener('click', () => this.closePanels());
@@ -192,11 +413,185 @@ export class UIController {
     this.creatorSubmit.disabled = false;
   }
 
+  setCreatorTab(tabName) {
+    for (const btn of this.creatorStepTabs) {
+      btn.classList.toggle('active', btn.dataset.creatorTab === tabName);
+    }
+    for (const pane of this.creatorPanes) {
+      pane.classList.toggle('active', pane.dataset.creatorPane === tabName);
+    }
+  }
+
+  clearGeneratedVisualNote() {
+    if (this.appearance.customSpriteUrl || this.appearance.portraitUrl) {
+      this.appearance.customSpriteUrl = null;
+      this.appearance.portraitUrl = null;
+      if (this.aiGenStatus) {
+        this.aiGenStatus.textContent = 'Atributos visuais alterados — clique em "Gerar Sprite + Retrato Único" para atualizar a pintura IA.';
+      }
+      this.updateCreatorPortrait();
+    }
+  }
+
+  async handleGenerateAiVisual() {
+    if (!this.cb.onGenerateVisual || !this.btnGenerateAiVisual) return;
+    this.btnGenerateAiVisual.disabled = true;
+    const origText = this.btnGenerateAiVisual.textContent;
+    this.btnGenerateAiVisual.textContent = '⏳ Pintando Sprite e Retrato (~5s)...';
+    if (this.aiGenStatus) {
+      this.aiGenStatus.textContent = 'Gerando visual exclusivo via Cloudflare Workers AI (você também pode criar sem esperar)...';
+    }
+
+    try {
+      const res = await this.cb.onGenerateVisual({
+        raceId: this.charRace.value || 'humano',
+        classId: this.charClass.value || 'guerreiro',
+        bodyType: this.appearance.bodyType || 'masculino',
+        faceStyle: this.appearance.faceStyle || 'jovem',
+        hairStyle: this.appearance.hairStyle || 'curto',
+        hairColor: this.appearance.hairColor || '#3b2416',
+        skinTone: this.appearance.skinColor || '#f1c29b'
+      });
+
+      if (res && res.ok && res.customSpriteUrl) {
+        this.appearance.customSpriteUrl = res.customSpriteUrl;
+        this.appearance.portraitUrl = res.portraitUrl || null;
+        if (this.aiGenStatus) {
+          this.aiGenStatus.textContent = res.cached
+            ? '✓ Visual exclusivo carregado do cache com sucesso!'
+            : '✓ Sprite 2.5D transparente e Retrato exclusivo gerados com sucesso!';
+        }
+        this.updateCreatorPortrait();
+        this.drawCreatorPreviewSprite();
+      } else {
+        if (this.aiGenStatus) {
+          this.aiGenStatus.textContent = (res && res.error) || 'Cota indisponível no momento — usando sprite padrão da classe.';
+        }
+      }
+    } catch (err) {
+      if (this.aiGenStatus) {
+        this.aiGenStatus.textContent = `${err.message || 'Falha na geração'} — usando sprite padrão da classe.`;
+      }
+    } finally {
+      this.btnGenerateAiVisual.disabled = false;
+      this.btnGenerateAiVisual.textContent = origText;
+    }
+  }
+
   resetCreatorForm() {
     this.charName.value = '';
+    if (this.raceSearch) this.raceSearch.value = '';
+    this.appearance.customSpriteUrl = null;
+    this.appearance.portraitUrl = null;
+    if (this.aiGenStatus) {
+      this.aiGenStatus.textContent = 'Opcional (~5s): pinta um sprite 2.5D e um retrato exclusivos para esta combinação.';
+    }
     this.setCreatorError('');
     this.creatorSubmit.disabled = false;
+    this.setCreatorTab('especie');
+    this.renderRaceGrid('');
     this.updateCreatorPreview();
+  }
+
+  randomizeVisual() {
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const bodyType = pick(['masculino', 'feminino', 'robusto', 'esguio']);
+    const faceStyle = pick(['jovem', 'veterano', 'nobre', 'selvagem']);
+    const hairStyle = pick(['careca', 'curto', 'longo', 'tranca', 'moicano', 'coque', 'capuz']);
+    this.appearance = {
+      gender: bodyType === 'feminino' ? 'f' : 'm',
+      bodyType,
+      faceStyle,
+      hairStyle,
+      hairColor: pick(HAIR_PALETTE),
+      skinColor: pick(SKIN_PALETTE),
+      hueShift: pick(HUE_KEYS),
+      auraColor: pick(AURA_PRESETS).id,
+      customSpriteUrl: null,
+      portraitUrl: null
+    };
+    for (const b of this.bodyButtons) b.classList.toggle('active', b.dataset.body === bodyType);
+    for (const b of this.faceButtons) b.classList.toggle('active', b.dataset.face === faceStyle);
+    if (this.appHairStyle) this.appHairStyle.value = hairStyle;
+    this.renderSwatches();
+    this.updateCreatorPortrait();
+    this.drawCreatorPreviewSprite();
+  }
+
+  renderPortraitInto(imgEl, canvasEl, charData) {
+    if (!imgEl || !canvasEl) return;
+    const portraitUrl = charData?.appearance?.portraitUrl || null;
+
+    if (portraitUrl) {
+      if (imgEl.dataset.loadedUrl !== portraitUrl) {
+        imgEl.dataset.loadedUrl = portraitUrl;
+        imgEl.onerror = () => {
+          imgEl.classList.add('hidden');
+          canvasEl.classList.remove('hidden');
+          this.drawBustFallbackCanvas(canvasEl, charData);
+        };
+        imgEl.src = portraitUrl;
+      }
+      imgEl.classList.remove('hidden');
+      canvasEl.classList.add('hidden');
+      return;
+    }
+
+    imgEl.classList.add('hidden');
+    imgEl.removeAttribute('src');
+    delete imgEl.dataset.loadedUrl;
+    canvasEl.classList.remove('hidden');
+    this.drawBustFallbackCanvas(canvasEl, charData);
+  }
+
+  drawBustFallbackCanvas(canvasEl, charData) {
+    const ctx = canvasEl.getContext('2d');
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    ctx.clearRect(0, 0, w, h);
+    // Zoomed head-and-shoulders framing of the 2.5D sprite
+    drawSprite25DCharacter(ctx, charData, w / 2, h * 1.48, 0, { state: 'idle', time: 0 }, {
+      baseHeight: h * 1.62,
+      flipX: false,
+      ignoreRaceScale: true
+    });
+  }
+
+  updateCreatorPortrait() {
+    const clsId = this.charClass.value || 'guerreiro';
+    const raceId = this.charRace.value || 'humano';
+    this.renderPortraitInto(this.creatorPortraitImg, this.creatorPortraitCanvas, {
+      raceId,
+      classId: clsId,
+      appearance: this.appearance
+    });
+  }
+
+  updateHudPortrait(player, force = false) {
+    if (!player || !this.hudPortraitImg || !this.hudPortraitCanvas) return;
+    const key = `${player.characterId}|${player.classId}|${player.appearance?.portraitUrl || ''}|${player.appearance?.customSpriteUrl || ''}|${player.appearance?.hueShift || ''}|${player.appearance?.bodyType || ''}`;
+    if (!force && key === this.lastHudPortraitKey) return;
+    this.lastHudPortraitKey = key;
+    this.renderPortraitInto(this.hudPortraitImg, this.hudPortraitCanvas, player);
+  }
+
+  triggerSceneFade() {
+    if (!this.sceneFade) return;
+    this.sceneFade.classList.add('active');
+    clearTimeout(this.fadeTimer);
+    this.fadeTimer = setTimeout(() => {
+      this.sceneFade.classList.remove('active');
+    }, 240);
+  }
+
+  startPreviewLoop() {
+    const step = (now) => {
+      if (document.body.classList.contains('screen-creator')) {
+        this.drawCreatorPreviewSprite(now);
+      }
+      this.previewRaf = requestAnimationFrame(step);
+    };
+    this.previewRaf = requestAnimationFrame(step);
   }
 
   setGameData(data) {
@@ -204,12 +599,44 @@ export class UIController {
     this.itemsById = Object.fromEntries((data.items || []).map((i) => [i.id, i]));
     this.skillsById = Object.fromEntries((data.skills || []).map((s) => [s.id, s]));
     this.classesById = Object.fromEntries((data.classes || []).map((c) => [c.id, c]));
+    this.questsList = data.quests || [];
+    this.questsById = Object.fromEntries(this.questsList.map((q) => [q.id, q]));
+    this.worldAtlas = data.worldAtlas || null;
+    preloadClassSprites((data.classes || []).map((c) => c.id));
     this.populateCreatorSelects();
   }
 
+  redrawSlotPortraits() {
+    const avatars = this.characterSlotsGrid.querySelectorAll('.char-avatar[data-char-idx]');
+    for (const box of avatars) {
+      const idx = Number(box.dataset.charIdx);
+      const char = this.lastSlotCharacters && this.lastSlotCharacters[idx];
+      if (!char) continue;
+      const imgEl = box.querySelector('img');
+      const canvasEl = box.querySelector('canvas');
+      if (char.appearance?.portraitUrl && imgEl && canvasEl) {
+        this.renderPortraitInto(imgEl, canvasEl, char);
+      } else if (canvasEl) {
+        if (imgEl) imgEl.classList.add('hidden');
+        canvasEl.classList.remove('hidden');
+        const mctx = canvasEl.getContext('2d');
+        mctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        drawSprite25DCharacter(mctx, char, canvasEl.width / 2, canvasEl.height - 8, 0, {
+          state: 'idle',
+          time: 0
+        }, {
+          baseHeight: 54,
+          flipX: false
+        });
+      }
+    }
+  }
+
   renderCharacterSlots(characters, maxSlots = 3) {
+    this.lastSlotCharacters = characters || [];
+    this.lastMaxSlots = maxSlots;
     this.characterSlotsGrid.innerHTML = '';
-    const list = characters || [];
+    const list = this.lastSlotCharacters;
 
     for (let i = 0; i < maxSlots; i += 1) {
       const char = list[i];
@@ -220,7 +647,10 @@ export class UIController {
         card.innerHTML = `
           <div>
             <div class="char-slot-head">
-              <div class="char-avatar" style="background:${char.classColor || '#38bdf8'}"></div>
+              <div class="char-avatar" data-char-idx="${i}">
+                <canvas width="64" height="74"></canvas>
+                <img class="hidden" alt="${char.name}">
+              </div>
               <div>
                 <div class="char-slot-name">${char.name}</div>
                 <div class="char-slot-sub">${char.raceName} · ${char.className}</div>
@@ -259,6 +689,8 @@ export class UIController {
 
       this.characterSlotsGrid.appendChild(card);
     }
+
+    this.redrawSlotPortraits();
   }
 
   populateCreatorSelects() {
@@ -289,7 +721,42 @@ export class UIController {
       this.charBg.appendChild(opt);
     }
 
+    this.renderRaceGrid('');
     this.updateCreatorPreview();
+  }
+
+  renderRaceGrid(filterText = '') {
+    if (!this.raceGrid || !this.gameData) return;
+    const q = String(filterText || '').trim().toLowerCase();
+    const selectedId = this.charRace.value || (this.gameData.races[0] && this.gameData.races[0].id);
+    this.raceGrid.innerHTML = '';
+
+    const races = this.gameData.races.filter((r) => {
+      if (!q) return true;
+      return (
+        r.nome.toLowerCase().includes(q) ||
+        r.tracoNome.toLowerCase().includes(q) ||
+        r.origem.toLowerCase().includes(q)
+      );
+    });
+
+    for (const r of races) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `race-card-btn${r.id === selectedId ? ' active' : ''}`;
+      btn.innerHTML = `<strong>${r.nome}</strong><small>${r.tracoNome}</small>`;
+      btn.addEventListener('click', () => {
+        this.charRace.value = r.id;
+        if (RACE_SKIN_SUGGESTIONS[r.id]) {
+          this.appearance.skinColor = RACE_SKIN_SUGGESTIONS[r.id];
+          this.renderSwatches();
+        }
+        this.clearGeneratedVisualNote();
+        this.renderRaceGrid(this.raceSearch ? this.raceSearch.value : '');
+        this.updateCreatorPreview();
+      });
+      this.raceGrid.appendChild(btn);
+    }
   }
 
   updateCreatorPreview() {
@@ -311,10 +778,15 @@ export class UIController {
     this.previewAttrs.innerHTML = '';
     for (const key of ['FOR', 'DES', 'CON', 'INT', 'SAB', 'CAR']) {
       const bonus = (bg.bonus && bg.bonus[key]) || 0;
-      const cell = document.createElement('div');
-      cell.className = `attr-pill${bonus ? ' boosted' : ''}`;
-      cell.innerHTML = `<span>${key}</span><strong>${attrs[key]}</strong><small>${bonus ? '+' + bonus : ''}</small>`;
-      this.previewAttrs.appendChild(cell);
+      const pct = Math.min(100, Math.round((attrs[key] / 16) * 100));
+      const row = document.createElement('div');
+      row.className = 'attr-bar-item';
+      row.innerHTML = `
+        <span class="attr-bar-key">${key}</span>
+        <div class="attr-bar-track"><div class="attr-bar-fill${bonus ? ' boosted' : ''}" style="width:${pct}%"></div></div>
+        <span class="attr-bar-val">${attrs[key]}${bonus ? `<small>+${bonus}</small>` : ''}</span>
+      `;
+      this.previewAttrs.appendChild(row);
     }
 
     this.previewStats.innerHTML = [
@@ -324,17 +796,167 @@ export class UIController {
       ['Velocidade', speed]
     ].map(([k, v]) => `<div class="stat-row"><span>${k}</span><strong>${v}</strong></div>`).join('');
 
+    const scaleInfo = getRaceScaleInfo(race.id);
     this.previewRace.innerHTML = `
       <strong>${race.nome} — ${race.tracoNome}</strong>
-      <div class="sub">Origem: ${race.origem}</div>
+      <div class="sub">Origem: ${race.origem} · Escala 2.5D: ${scaleInfo.label}</div>
       <div>${race.tracoDescricao}</div>
     `;
 
+    if (this.previewScaleInfo) {
+      this.previewScaleInfo.innerHTML = `
+        <div>
+          <strong>${race.nome}</strong>
+          <div class="sub">Ajuste automático de altura no mapa e na prévia.</div>
+        </div>
+        <span class="scale-badge">${scaleInfo.label}</span>
+      `;
+    }
+
     this.previewClass.innerHTML = `
-      <strong>${cls.nome} · Especial Nív. 1: ${cls.habilidadeEspecial?.nome || 'Habilidade'}</strong>
-      <div class="sub">Atributo Principal: ${cls.atributoPrincipal} · Alcance: ${cls.alcanceAtaque}</div>
+      <strong>${CLASS_ICONS[cls.id] || '⚔️'} ${cls.nome} (${cls.atributoPrincipal})</strong>
+      <div class="sub">HP Base: ${cls.hpBase} · MP Base: ${cls.mpBase || 50} · Alcance: ${cls.alcanceAtaque}</div>
       <div>${cls.habilidadeEspecial?.descricao || ''}</div>
     `;
+
+    if (this.previewClassSkills) {
+      const clsSkills = (this.gameData?.skills || [])
+        .filter((s) => s.allowedClasses.includes(cls.id))
+        .sort((a, b) => a.minLevel - b.minLevel);
+      this.previewClassSkills.innerHTML = clsSkills
+        .map((s) => `<div class="creator-skill-chip"><strong>Nv.${s.minLevel} · ${s.nome}</strong><small>${s.mpCost} MP · ${s.tipo}</small></div>`)
+        .join('');
+    }
+
+    if (this.previewBg) {
+      const bonusStr = Object.entries(bg.bonus || {}).map(([k, v]) => `+${v} ${k}`).join(' · ');
+      this.previewBg.innerHTML = `
+        <strong>${bg.nome} (${bonusStr})</strong>
+        <div>${bg.descricao || ''}</div>
+      `;
+    }
+
+    this.updateCreatorPortrait();
+    this.drawCreatorPreviewSprite();
+  }
+
+  renderSwatches() {
+    const buildColorRow = (elId, colors, prop) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.innerHTML = '';
+      for (const hex of colors) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `swatch-btn${this.appearance[prop] === hex ? ' active' : ''}`;
+        btn.style.background = hex;
+        btn.addEventListener('click', () => {
+          this.appearance[prop] = hex;
+          this.clearGeneratedVisualNote();
+          this.renderSwatches();
+        });
+        el.appendChild(btn);
+      }
+    };
+
+    buildColorRow('palette-skin', SKIN_PALETTE, 'skinColor');
+    buildColorRow('palette-hair', HAIR_PALETTE, 'hairColor');
+
+    const hueEl = document.getElementById('palette-hue');
+    if (hueEl) {
+      hueEl.innerHTML = '';
+      for (const preset of Object.values(HUE_PRESETS)) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `hue-pill${this.appearance.hueShift === preset.id ? ' active' : ''}`;
+        btn.innerHTML = `<span class="hue-dot" style="background:${preset.swatch}"></span><span>${preset.label}</span>`;
+        btn.addEventListener('click', () => {
+          this.appearance.hueShift = preset.id;
+          this.renderSwatches();
+          this.drawCreatorPreviewSprite();
+        });
+        hueEl.appendChild(btn);
+      }
+    }
+
+    const auraEl = document.getElementById('palette-aura');
+    if (auraEl) {
+      auraEl.innerHTML = '';
+      for (const preset of AURA_PRESETS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isNone = preset.id === 'none';
+        btn.className = `swatch-btn${isNone ? ' no-cape' : ''}${this.appearance.auraColor === preset.id ? ' active' : ''}`;
+        btn.title = preset.label;
+        if (isNone) btn.textContent = 'Nenhuma';
+        else btn.style.background = preset.id;
+        btn.addEventListener('click', () => {
+          this.appearance.auraColor = preset.id;
+          this.renderSwatches();
+          this.drawCreatorPreviewSprite();
+        });
+        auraEl.appendChild(btn);
+      }
+    }
+  }
+
+  drawCreatorPreviewSprite(now = performance.now()) {
+    if (!this.previewCtx || !this.previewCanvas) return;
+    const ctx = this.previewCtx;
+    const w = this.previewCanvas.width;
+    const h = this.previewCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Stone pedestal with soft sapphire/gold glow
+    const pedX = Math.floor(w / 2);
+    const pedY = h - 24;
+    const glow = ctx.createRadialGradient(pedX, pedY, 10, pedX, pedY, 80);
+    glow.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(pedX, pedY, 80, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#c8a253';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(pedX, pedY + 4, 64, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.ellipse(pedX, pedY, 58, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const clsId = this.charClass.value || 'guerreiro';
+    const raceId = this.charRace.value || 'humano';
+    const clsObj = this.classesById[clsId];
+    drawSprite25DCharacter(
+      ctx,
+      {
+        raceId,
+        classId: clsId,
+        color: clsObj?.cor || '#38bdf8',
+        appearance: this.appearance,
+        equipment: {}
+      },
+      pedX,
+      pedY + 2,
+      this.previewDir === 'left' ? Math.PI : 0,
+      {
+        state: this.previewAnim,
+        time: now,
+        walkPhase: now / 85
+      },
+      {
+        baseHeight: 132,
+        flipX: this.previewDir === 'left',
+        weaponType: STARTER_WEAPON_PREVIEW[clsId] || 'espada'
+      }
+    );
   }
 
   getItemLockReasons(player, item) {
@@ -407,10 +1029,420 @@ export class UIController {
   }
 
   renderActivePanel() {
-    if (!this.activePanel || !this.lastPlayer) return;
+    if (!this.activePanel) return;
+    if (this.activePanel === 'atlas') {
+      this.renderAtlasPanel();
+      return;
+    }
+    if (!this.lastPlayer) return;
     if (this.activePanel === 'inventory') this.renderInventoryPanel(this.lastPlayer);
     else if (this.activePanel === 'skills') this.renderSkillsPanel(this.lastPlayer);
     else if (this.activePanel === 'sheet') this.renderSheetPanel(this.lastPlayer);
+    else if (this.activePanel === 'shop') this.renderShopPanel();
+  }
+
+  renderAtlasPanel() {
+    if (!this.worldAtlas || !this.atlasLocationsList) return;
+    const reinos = this.worldAtlas.reinos || [];
+    const locais = this.worldAtlas.locais || [];
+    const byId = Object.fromEntries(locais.map((l) => [l.id, l]));
+    const activeCount = locais.filter((l) => l.status === 'ativo').length;
+
+    if (this.atlasSummary) {
+      this.atlasSummary.textContent = `${reinos.length} Grandes Reinos · ${locais.length} Locais (${activeCount} ativos)`;
+    }
+
+    // Realm filter tabs
+    if (this.atlasRealmTabs) {
+      this.atlasRealmTabs.innerHTML = '';
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = `atlas-realm-btn${this.activeAtlasRealmId === 'all' ? ' active' : ''}`;
+      allBtn.textContent = `Todos (${locais.length})`;
+      allBtn.addEventListener('click', () => {
+        this.activeAtlasRealmId = 'all';
+        this.renderAtlasPanel();
+      });
+      this.atlasRealmTabs.appendChild(allBtn);
+
+      for (const r of reinos) {
+        const count = locais.filter((l) => l.reinoId === r.id).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `atlas-realm-btn${this.activeAtlasRealmId === r.id ? ' active' : ''}`;
+        btn.textContent = `${r.nome} (${count})`;
+        btn.addEventListener('click', () => {
+          this.activeAtlasRealmId = r.id;
+          this.renderAtlasPanel();
+        });
+        this.atlasRealmTabs.appendChild(btn);
+      }
+    }
+
+    const activeRealm = reinos.find((r) => r.id === this.activeAtlasRealmId) || null;
+    if (this.atlasRealmDesc) {
+      this.atlasRealmDesc.textContent = activeRealm
+        ? `${activeRealm.nome} (Níveis ${activeRealm.faixaNivel}) — ${activeRealm.descricao}`
+        : 'Selecione um Reino abaixo ou clique em qualquer ponto do mapa para inspecionar rotas entre as 54 regiões de Yggdrasil.';
+    }
+
+    // Render SVG World Map with connections & 54 location nodes
+    if (this.atlasMapSvg) {
+      const realmColor = Object.fromEntries(reinos.map((r) => [r.id, r.cor || '#38bdf8']));
+      const drawnEdges = new Set();
+      let linesHtml = '';
+      for (const loc of locais) {
+        for (const targetId of loc.conexoes || []) {
+          const other = byId[targetId];
+          if (!other) continue;
+          const key = [loc.id, other.id].sort().join('|');
+          if (drawnEdges.has(key)) continue;
+          drawnEdges.add(key);
+          const bothActive = loc.status === 'ativo' && other.status === 'ativo';
+          linesHtml += `<line x1="${loc.x}" y1="${loc.y}" x2="${other.x}" y2="${other.y}" stroke="${bothActive ? '#38bdf8' : '#475569'}" stroke-width="${bothActive ? 0.65 : 0.35}" stroke-dasharray="${bothActive ? '' : '1.2 1.2'}" opacity="${bothActive ? 0.95 : 0.55}" />`;
+        }
+      }
+
+      let nodesHtml = '';
+      for (const loc of locais) {
+        const inFilter = this.activeAtlasRealmId === 'all' || loc.reinoId === this.activeAtlasRealmId;
+        const isActive = loc.status === 'ativo';
+        const isHere = this.lastPlayer && (this.lastPlayer.mapId === loc.id || (loc.id === 'porto_valenmar' && /valenmar|taberna|forja|emporio|guilda|capitania/.test(this.lastPlayer.mapId || '')));
+        const col = isActive ? '#38bdf8' : (realmColor[loc.reinoId] || '#94a3b8');
+        const r = isHere ? 2.1 : isActive ? 1.7 : 1.05;
+        nodesHtml += `<g opacity="${inFilter ? 1 : 0.25}">
+          ${isHere ? `<circle cx="${loc.x}" cy="${loc.y}" r="3.4" fill="none" stroke="#fde047" stroke-width="0.45" />` : ''}
+          <circle cx="${loc.x}" cy="${loc.y}" r="${r}" fill="${isActive ? '#fde047' : col}" stroke="#0b1120" stroke-width="0.35"><title>${loc.nome} (${loc.reino} · Nv.${loc.nivelRecomendado})</title></circle>
+          ${isActive ? `<text x="${loc.x}" y="${loc.y - 2.6}" text-anchor="middle" font-size="2.5" font-weight="700" fill="#fef3c7">${loc.nome}</text>` : ''}
+        </g>`;
+      }
+
+      this.atlasMapSvg.innerHTML = `
+        <rect width="100" height="100" fill="transparent" />
+        ${linesHtml}
+        ${nodesHtml}
+      `;
+    }
+
+    const filtered = activeRealm ? locais.filter((l) => l.reinoId === activeRealm.id) : locais;
+    this.atlasLocationsList.innerHTML = '';
+    for (const loc of filtered) {
+      const card = document.createElement('div');
+      card.className = `atlas-loc-card ${loc.status}`;
+      const connNames = (loc.conexoes || []).map((id) => (byId[id] ? byId[id].nome : id)).join(' · ');
+      card.innerHTML = `
+        <div class="atlas-loc-head">
+          <strong>${loc.nome}</strong>
+          <span class="atlas-status-pill ${loc.status}">${loc.status === 'ativo' ? 'Ativo' : 'Em breve'}</span>
+        </div>
+        <div class="atlas-loc-meta">${loc.reino} · ${loc.tipo} · Nv. ${loc.nivelRecomendado}</div>
+        <div class="atlas-loc-desc">${loc.descricao || ''}</div>
+        ${connNames ? `<div class="atlas-loc-meta" style="margin-top:4px;color:#94a3b8">Rotas: ${connNames}</div>` : ''}
+      `;
+      this.atlasLocationsList.appendChild(card);
+    }
+  }
+
+  updateNearbyInteractable({ npc, door }) {
+    if (npc) {
+      this.npcInteractHint.textContent = `Aperte F ou toque em Conversar — ${npc.nome}`;
+      if (this.btnInteract) this.btnInteract.innerHTML = 'CONVERSAR <small>[F]</small>';
+      this.npcInteractBar.classList.remove('hidden');
+      return;
+    }
+    if (door) {
+      const isExit = /sair/i.test(door.label || '');
+      this.npcInteractHint.textContent = isExit
+        ? `Aperte F ou toque para ${door.label}`
+        : `Aperte F ou toque para entrar em ${door.label}`;
+      if (this.btnInteract) {
+        this.btnInteract.innerHTML = isExit ? 'SAIR <small>[F]</small>' : 'ENTRAR <small>[F]</small>';
+      }
+      this.npcInteractBar.classList.remove('hidden');
+      return;
+    }
+    this.npcInteractBar.classList.add('hidden');
+  }
+
+  updateNearbyNpc(npc) {
+    this.updateNearbyInteractable({ npc, door: null });
+  }
+
+  updateQuestTracker(player) {
+    if (!player) {
+      this.questTracker.classList.add('hidden');
+      return;
+    }
+    const q = player.quests || { active: {}, completed: [] };
+    const activeIds = Object.keys(q.active || {});
+
+    if (activeIds.length === 0) {
+      if (!(q.completed || []).includes('quest_cais_piratas')) {
+        this.questTracker.classList.remove('hidden');
+        this.qtTitle.textContent = 'Missão Disponível';
+        this.qtObjectives.innerHTML = '<li>Fale com Mestre Torin no cais</li>';
+      } else if (!(q.completed || []).includes('quest_pedra_safira')) {
+        this.questTracker.classList.remove('hidden');
+        this.qtTitle.textContent = 'Nova Missão';
+        this.qtObjectives.innerHTML = '<li>Fale com Mestre Torin no cais</li>';
+      } else {
+        this.questTracker.classList.add('hidden');
+      }
+      return;
+    }
+
+    const quest = this.questsById[activeIds[0]];
+    if (!quest) {
+      this.questTracker.classList.add('hidden');
+      return;
+    }
+
+    const entry = q.active[quest.id] || {};
+    this.questTracker.classList.remove('hidden');
+    this.qtTitle.textContent = quest.nome;
+    this.qtObjectives.innerHTML = '';
+
+    let allDone = true;
+    for (const obj of quest.objetivos || []) {
+      const current =
+        obj.tipo === 'item'
+          ? Math.min(obj.required, (player.inventory || []).filter((id) => id === obj.itemId).length)
+          : Math.min(obj.required, (entry.progress && entry.progress[obj.id]) || 0);
+      const done = current >= obj.required;
+      if (!done) allDone = false;
+      const li = document.createElement('li');
+      if (done) li.className = 'done';
+      li.textContent = `${done ? '✓ ' : '• '}${obj.label}: ${current}/${obj.required}`;
+      this.qtObjectives.appendChild(li);
+    }
+
+    if (allDone) {
+      const li = document.createElement('li');
+      li.className = 'ready';
+      li.textContent = '★ Pronta! Entregue a Mestre Torin.';
+      this.qtObjectives.appendChild(li);
+    }
+  }
+
+  openNpcDialogue({ npc, greeting, quest }) {
+    this.activePanel = 'npc';
+    this.panelBackdrop.classList.remove('hidden');
+    for (const [key, el] of Object.entries(this.panels)) {
+      el.classList.toggle('hidden', key !== 'npc');
+    }
+
+    this.npcDialogName.textContent = npc.nome;
+    this.npcDialogTitle.textContent = npc.titulo || '';
+    this.npcDialogGreeting.textContent = greeting || '';
+    this.npcDialogActions.innerHTML = '';
+
+    // Dynamic clickable dialogue topic buttons (rumors, city info, lore hooks)
+    if (this.npcDialogTopics) {
+      const topics = Array.isArray(npc.opcoesDialogo) ? npc.opcoesDialogo : [];
+      this.npcDialogTopics.innerHTML = '';
+      if (topics.length > 0) {
+        this.npcDialogTopics.classList.remove('hidden');
+        for (const topic of topics) {
+          const tBtn = document.createElement('button');
+          tBtn.type = 'button';
+          tBtn.className = 'npc-topic-btn';
+          tBtn.textContent = `💬 ${topic.label}`;
+          tBtn.addEventListener('click', () => {
+            this.npcDialogGreeting.textContent = topic.resposta || greeting;
+            for (const el of this.npcDialogTopics.querySelectorAll('.npc-topic-btn')) {
+              el.classList.toggle('active', el === tBtn);
+            }
+          });
+          this.npcDialogTopics.appendChild(tBtn);
+        }
+      } else {
+        this.npcDialogTopics.classList.add('hidden');
+      }
+    }
+
+    if (quest) {
+      this.npcQuestBox.classList.remove('hidden');
+      const rew = quest.recompensas || {};
+      const rewParts = [];
+      if (rew.xp) rewParts.push(`${rew.xp} XP`);
+      if (rew.gold) rewParts.push(`${rew.gold} Ouro`);
+      if (rew.reputation) {
+        for (const [fac, val] of Object.entries(rew.reputation)) {
+          rewParts.push(`+${val} Reputação (${fac})`);
+        }
+      }
+      if (rew.classLevel3Gear) rewParts.push('Equipamento Nív. 3 da Classe');
+
+      const objsHtml = (quest.objetivos || [])
+        .map((o) => {
+          const done = o.current >= o.required;
+          return `<li class="${done ? 'done' : ''}">${done ? '✓' : '•'} ${o.label}: ${o.current}/${o.required}</li>`;
+        })
+        .join('');
+
+      this.npcQuestBox.innerHTML = `
+        <h3>${quest.nome}</h3>
+        <p>${quest.dialogo || quest.descricao}</p>
+        <ul class="npc-quest-objs">${objsHtml}</ul>
+        <div class="npc-quest-rewards">Recompensas: ${rewParts.join(' · ')}</div>
+      `;
+
+      if (quest.status === 'available') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'primary-btn';
+        btn.textContent = 'Aceitar Missão';
+        btn.addEventListener('click', () => this.cb.onAcceptQuest(quest.id));
+        this.npcDialogActions.appendChild(btn);
+      } else if (quest.status === 'turnin') {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'primary-btn';
+        btn.textContent = 'Entregar Missão';
+        btn.addEventListener('click', () => this.cb.onTurnInQuest(quest.id));
+        this.npcDialogActions.appendChild(btn);
+      }
+    } else {
+      this.npcQuestBox.classList.add('hidden');
+    }
+
+    if (npc.opensAtlas || npc.role === 'atlas') {
+      const atlasBtn = document.createElement('button');
+      atlasBtn.type = 'button';
+      atlasBtn.className = 'primary-btn';
+      atlasBtn.textContent = '🗺 Abrir Atlas dos Reinos';
+      atlasBtn.addEventListener('click', () => this.togglePanel('atlas'));
+      this.npcDialogActions.appendChild(atlasBtn);
+    }
+
+    if (npc.role === 'shop') {
+      const shopBtn = document.createElement('button');
+      shopBtn.type = 'button';
+      shopBtn.className = 'primary-btn';
+      shopBtn.textContent = 'Abrir Loja';
+      shopBtn.addEventListener('click', () => this.openShopPanel(npc));
+      this.npcDialogActions.appendChild(shopBtn);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'ghost-btn';
+    closeBtn.textContent = 'Fechar';
+    closeBtn.addEventListener('click', () => this.closePanels());
+    this.npcDialogActions.appendChild(closeBtn);
+  }
+
+  openShopPanel(npc) {
+    this.activeShopNpc = npc;
+    this.shopMode = 'buy';
+    this.activePanel = 'shop';
+    this.panelBackdrop.classList.remove('hidden');
+    for (const [key, el] of Object.entries(this.panels)) {
+      el.classList.toggle('hidden', key !== 'shop');
+    }
+    this.renderShopPanel();
+  }
+
+  itemIconHtml(itemId, size = '') {
+    if (!itemId) return '';
+    const cls = size === 'sm' ? 'item-icon-wrap sm' : 'item-icon-wrap';
+    return `<span class="${cls}"><img src="/assets/icons/items/${itemId}.png" alt="" loading="lazy" onerror="this.parentElement.remove()"></span>`;
+  }
+
+  renderShopPanel() {
+    const npc = this.activeShopNpc;
+    const player = this.lastPlayer;
+    if (!npc || !player) return;
+
+    this.shopTitle.textContent = npc.nome;
+    this.shopPlayerGold.textContent = String(player.gold ?? 0);
+    this.shopTabBuy.classList.toggle('active', this.shopMode === 'buy');
+    this.shopTabSell.classList.toggle('active', this.shopMode === 'sell');
+    this.shopList.innerHTML = '';
+
+    if (this.shopMode === 'buy') {
+      for (const itemId of npc.shopItems || []) {
+        const item = this.itemsById[itemId];
+        if (!item) continue;
+        const isConsumable = item.tipo === 'consumivel';
+        const locks = isConsumable ? [] : this.getItemLockReasons(player, item);
+        const isLocked = locks.length > 0;
+        const canAfford = (player.gold || 0) >= (item.valorOuro || 0);
+
+        const card = document.createElement('div');
+        card.className = `bag-item${isLocked ? ' locked' : ''}`;
+        const bonusStr = isConsumable
+          ? item.descricao
+          : this.formatBonuses(item.statsBonus) + (item.twoHanded ? ' · 2 Mãos' : '');
+
+        card.innerHTML = `
+          <div>
+            <div class="item-row-with-icon">
+              ${this.itemIconHtml(item.id)}
+              <div style="flex:1;min-width:0">
+                <div class="bag-item-head">
+                  <strong>${isLocked ? '🔒 ' : ''}${item.nome}</strong>
+                  <strong style="color:#fde047">${item.valorOuro} Ouro</strong>
+                </div>
+                <div class="bag-item-bonus">${bonusStr}</div>
+              </div>
+            </div>
+            ${isLocked ? `<div class="bag-item-lock">🔒 Trava: ${locks.join(' · ')}</div>` : `<div class="bag-item-desc">${item.descricao}</div>`}
+          </div>
+        `;
+
+        const buyBtn = document.createElement('button');
+        buyBtn.type = 'button';
+        buyBtn.className = `item-action-btn${canAfford ? ' consume' : ' locked-btn'}`;
+        buyBtn.textContent = canAfford ? `Comprar (${item.valorOuro}g)` : `Falta Ouro (${item.valorOuro}g)`;
+        buyBtn.addEventListener('click', () => this.cb.onShopBuy(npc.id, item.id));
+        card.appendChild(buyBtn);
+        this.shopList.appendChild(card);
+      }
+      return;
+    }
+
+    // Sell tab
+    const inv = player.inventory || [];
+    if (inv.length === 0) {
+      this.shopList.innerHTML = '<div class="panel-note">Sua mochila está vazia.</div>';
+      return;
+    }
+
+    inv.forEach((itemId, index) => {
+      const item = this.itemsById[itemId];
+      if (!item) return;
+      const isQuest = item.tipo === 'quest';
+      const sellPrice = Math.max(1, Math.floor((item.valorOuro || 0) * 0.5));
+
+      const card = document.createElement('div');
+      card.className = `bag-item${isQuest ? ' locked' : ''}`;
+      card.innerHTML = `
+        <div>
+          <div class="item-row-with-icon">
+            ${this.itemIconHtml(item.id)}
+            <div style="flex:1;min-width:0">
+              <div class="bag-item-head">
+                <strong>${item.nome}</strong>
+                <strong style="color:#fde047">${isQuest ? 'Missão' : `+${sellPrice} Ouro`}</strong>
+              </div>
+              <div class="bag-item-desc">${item.descricao}</div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const sellBtn = document.createElement('button');
+      sellBtn.type = 'button';
+      sellBtn.className = `item-action-btn${isQuest ? ' locked-btn' : ''}`;
+      sellBtn.textContent = isQuest ? 'Item de Missão' : `Vender (+${sellPrice}g)`;
+      sellBtn.disabled = isQuest;
+      if (!isQuest) {
+        sellBtn.addEventListener('click', () => this.cb.onShopSell(npc.id, index));
+      }
+      card.appendChild(sellBtn);
+      this.shopList.appendChild(card);
+    });
   }
 
   renderInventoryPanel(player) {
@@ -422,8 +1454,13 @@ export class UIController {
       btn.type = 'button';
       btn.className = `equip-slot-card${item ? ' filled' : ''}`;
       btn.innerHTML = `
-        <small>${slotLabel}</small>
-        <strong>${item ? item.nome : 'Vazio'}</strong>
+        <div class="item-row-with-icon">
+          ${item ? this.itemIconHtml(item.id, 'sm') : ''}
+          <div style="min-width:0">
+            <small>${slotLabel}</small>
+            <strong>${item ? item.nome : 'Vazio'}</strong>
+          </div>
+        </div>
         <div class="item-meta">${item ? this.formatBonuses(item.statsBonus) + (item.twoHanded ? ' · 2 Mãos' : '') : '—'}</div>
       `;
       if (item) btn.addEventListener('click', () => this.cb.onUnequipItem(slotKey));
@@ -442,40 +1479,48 @@ export class UIController {
       if (!item) return;
 
       const isConsumable = item.tipo === 'consumivel';
-      const lockReasons = isConsumable ? [] : this.getItemLockReasons(player, item);
+      const isQuestItem = item.tipo === 'quest';
+      const lockReasons = isConsumable || isQuestItem ? [] : this.getItemLockReasons(player, item);
       const isLocked = lockReasons.length > 0;
 
       const card = document.createElement('div');
       card.className = `bag-item${isLocked ? ' locked' : ''}`;
       if (isLocked) card.title = `Travado: ${lockReasons.join(' | ')}`;
 
-      const bonusStr = isConsumable
+      const bonusStr = isConsumable || isQuestItem
         ? item.descricao
         : this.formatBonuses(item.statsBonus) + (item.twoHanded ? ' · 2 Mãos' : '');
 
       card.innerHTML = `
         <div>
-          <div class="bag-item-head">
-            <strong>${isLocked ? '🔒 ' : ''}${item.nome}</strong>
-            <small>${isConsumable ? 'Consumível' : SLOT_LABELS[item.slot] || ''}</small>
+          <div class="item-row-with-icon">
+            ${this.itemIconHtml(item.id)}
+            <div style="flex:1;min-width:0">
+              <div class="bag-item-head">
+                <strong>${isLocked ? '🔒 ' : isQuestItem ? '💎 ' : ''}${item.nome}</strong>
+                <small>${isQuestItem ? 'Item de Missão' : isConsumable ? 'Consumível' : SLOT_LABELS[item.slot] || ''}</small>
+              </div>
+              <div class="bag-item-bonus">${bonusStr}</div>
+            </div>
           </div>
-          <div class="bag-item-bonus">${bonusStr}</div>
-          ${isLocked ? `<div class="bag-item-lock">🔒 Requer: ${lockReasons.join(' · ')}</div>` : `<div class="bag-item-desc">${item.descricao}</div>`}
+          ${isLocked ? `<div class="bag-item-lock">🔒 Requer: ${lockReasons.join(' · ')}</div>` : `<div class="bag-item-desc">${isConsumable || isQuestItem ? '' : item.descricao}</div>`}
         </div>
       `;
 
-      const actionBtn = document.createElement('button');
-      actionBtn.type = 'button';
-      if (isConsumable) {
-        actionBtn.className = 'item-action-btn consume';
-        actionBtn.textContent = 'Usar';
-        actionBtn.addEventListener('click', () => this.cb.onUseConsumable(index));
-      } else {
-        actionBtn.className = `item-action-btn${isLocked ? ' locked-btn' : ''}`;
-        actionBtn.textContent = isLocked ? '🔒 Bloqueado' : 'Equipar';
-        actionBtn.addEventListener('click', () => this.cb.onEquipItem(index));
+      if (!isQuestItem) {
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        if (isConsumable) {
+          actionBtn.className = 'item-action-btn consume';
+          actionBtn.textContent = 'Usar';
+          actionBtn.addEventListener('click', () => this.cb.onUseConsumable(index));
+        } else {
+          actionBtn.className = `item-action-btn${isLocked ? ' locked-btn' : ''}`;
+          actionBtn.textContent = isLocked ? '🔒 Bloqueado' : 'Equipar';
+          actionBtn.addEventListener('click', () => this.cb.onEquipItem(index));
+        }
+        card.appendChild(actionBtn);
       }
-      card.appendChild(actionBtn);
       this.bagItemsGrid.appendChild(card);
     });
   }
@@ -593,6 +1638,8 @@ export class UIController {
       this.statPointsDot.classList.toggle('show', pts > 0);
 
       this.updateHotbar(player);
+      this.updateQuestTracker(player);
+      this.updateHudPortrait(player);
     }
 
     if (map) {
@@ -629,8 +1676,11 @@ export class UIController {
       mpEl.textContent = `${skill.mpCost} MP`;
 
       const remMs = cooldowns[skill.id] || 0;
+      const totalCd = Math.max(1000, skill.cooldownMs || 6000);
+      const pct = remMs > 0 ? Math.min(100, Math.round((remMs / totalCd) * 100)) : 0;
       btn.classList.toggle('no-mp', player.mp < skill.mpCost);
       btn.classList.toggle('on-cooldown', remMs > 0);
+      cdEl.style.setProperty('--cd-pct', String(pct));
       cdEl.textContent = remMs > 0 ? `${(remMs / 1000).toFixed(1)}s` : '';
     });
   }

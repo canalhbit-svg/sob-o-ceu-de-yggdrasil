@@ -1,0 +1,53 @@
+{
+  "id": "taberna_ancora_dourada",
+  "nome": "Taberna Âncora Dourada",
+  "subtitulo": "Ponto de Encontro dos Aventureiros de Valenmar",
+  "theme": "taberna",
+  "safeZone": true,
+  "isInterior": true,
+  "width": 1600,
+  "height": 900,
+  "backgroundImage": "/assets/maps/taberna_ancora_dourada.jpg",
+  "spawn": { "x": 800, "y": 560 },
+  "colliders": [
+    { "x": 0, "y": 0, "w": 110, "h": 900, "label": "Parede Oeste" },
+    { "x": 1470, "y": 0, "w": 130, "h": 900, "label": "Parede Leste" },
+    { "x": 110, "y": 0, "w": 340, "h": 545, "label": "Balcão da Taberna" },
+    { "x": 695, "y": 0, "w": 225, "h": 165, "label": "Lareira Norte" },
+    { "x": 985, "y": 0, "w": 485, "h": 295, "label": "Escada Nordeste" },
+    { "x": 355, "y": 500, "w": 155, "h": 185, "label": "Mesa Centro-Oeste" },
+    { "x": 120, "y": 635, "w": 265, "h": 265, "label": "Mesa Sudoeste" },
+    { "x": 1090, "y": 445, "w": 315, "h": 225, "label": "Mesa Centro-Leste" },
+    { "x": 1190, "y": 670, "w": 310, "h": 230, "label": "Mesa Sudeste" }
+  ],
+  "portals": [
+    {
+      "id": "porta_sair_taberna",
+      "type": "door",
+      "label": "Sair para Porto Valenmar",
+      "x": 720,
+      "y": 825,
+      "w": 160,
+      "h": 65,
+      "targetMapId": "porto_valenmar",
+      "targetX": 1030,
+      "targetY": 272,
+      "color": "#f3d58d"
+    }
+  ],
+  "decoracoes": {
+    "lareira": { "x": 805, "y": 48 },
+    "lustres": [
+      { "x": 505, "y": 155 },
+      { "x": 585, "y": 65 },
+      { "x": 1405, "y": 120 },
+      { "x": 1425, "y": 230 },
+      { "x": 260, "y": 760 },
+      { "x": 1245, "y": 555 },
+      { "x": 1350, "y": 775 }
+    ],
+    "postes": []
+  },
+  "waterZones": [],
+  "animatedProps": []
+}
