@@ -590,6 +590,8 @@ function buildDirectionalPortals(loc, atlasById) {
     }
 
     const arrow = edge === 'east' ? '→' : edge === 'west' ? '←' : edge === 'north' ? '↑' : '↓';
+    const routeType = (loc.routeTypes && loc.routeTypes[neighborId]) || 'safe';
+    const targetDifficulty = neighbor.dificuldade || 'facil';
     portals.push({
       id: `portal_${loc.id}_para_${neighborId}`,
       label: `${arrow} ${neighbor.nome}`,
@@ -600,7 +602,18 @@ function buildDirectionalPortals(loc, atlasById) {
       targetMapId: neighborId,
       targetX: Math.round(targetX),
       targetY: Math.round(targetY),
-      color: neighbor.tipo === 'cidade' || neighbor.tipo === 'vila' ? '#facc15' : '#38bdf8'
+      targetDifficulty,
+      recommendedLevel: neighbor.nivelRecomendado || 1,
+      routeType,
+      targetType: neighbor.tipo || 'estrada',
+      color:
+        routeType === 'secret'
+          ? '#c084fc'
+          : routeType === 'shortcut'
+            ? '#f97316'
+            : neighbor.tipo === 'cidade' || neighbor.tipo === 'vila'
+              ? '#facc15'
+              : '#38bdf8'
     });
   }
 
@@ -832,27 +845,41 @@ async function generateLocationData(loc, atlas, atlasById, options) {
       createdEnemyIds.push(eid);
       if (!allEnemies.some((e) => e.id === eid)) {
         const bossMult = isBoss ? 2.6 : 1;
+        const diff = loc.dificuldade || 'facil';
+        const diffMult =
+          diff === 'quase_impossivel'
+            ? 2.1
+            : diff === 'muito_dificil'
+              ? 1.55
+              : diff === 'dificil'
+                ? 1.25
+                : diff === 'moderado'
+                  ? 1.1
+                  : 1.0;
         const rarePool = allItems.filter((it) => it.tipo === 'equipamento' && (it.requirements?.minLevel || 1) >= Math.max(1, lv - 2));
         const rareDrop = rarePool.length > 0 ? rarePool[lv % rarePool.length].id : 'amuleto_safira';
         allEnemies.push({
           id: eid,
           nome: String(rawEnemy.nome || `Guardião de ${loc.nome}`).slice(0, 40),
           isBoss,
-          hp: Math.round((75 + lv * 28) * bossMult),
-          dano: Math.round((7 + lv * 3.2) * (isBoss ? 1.45 : 1)),
-          velocidade: isBoss ? 96 : Math.min(138, 95 + lv * 2),
-          alcance: isBoss ? 56 : 44,
-          agro: isBoss ? 270 : 220,
-          recargaMs: isBoss ? 1150 : 980,
+          difficulty: diff,
+          def: diff === 'quase_impossivel' ? 18 : diff === 'muito_dificil' ? 11 : diff === 'dificil' ? 5 : 0,
+          hp: Math.round((75 + lv * 28) * bossMult * diffMult),
+          dano: Math.round((7 + lv * 3.2) * (isBoss ? 1.45 : 1) * Math.min(1.85, diffMult)),
+          velocidade: isBoss ? 98 : Math.min(142, 95 + lv * 2),
+          alcance: isBoss ? 58 : 44,
+          agro: isBoss ? 280 : 220,
+          recargaMs: isBoss ? 1100 : 980,
           respawnMs: isBoss ? 14000 : 6500,
-          xp: Math.round((32 + lv * 18) * (isBoss ? 3.2 : 1)),
-          goldMin: Math.round((7 + lv * 3) * (isBoss ? 2.5 : 1)),
-          goldMax: Math.round((14 + lv * 5) * (isBoss ? 3.2 : 1)),
+          xp: Math.round((32 + lv * 18) * (isBoss ? 3.4 : 1) * diffMult),
+          goldMin: Math.round((7 + lv * 3) * (isBoss ? 2.6 : 1) * diffMult),
+          goldMax: Math.round((14 + lv * 5) * (isBoss ? 3.4 : 1) * diffMult),
+          titleReward: isBoss && (diff === 'muito_dificil' || diff === 'quase_impossivel') ? `Algoz de ${loc.nome}` : null,
           cor: isBoss ? '#991b1b' : '#dc2626',
           corDetalhe: isBoss ? '#facc15' : '#fde047',
           lootTable: isBoss
             ? [
-                { itemId: rareDrop, chance: 0.65 },
+                { itemId: rareDrop, chance: 0.72 },
                 { itemId: 'pocao_vida_menor', chance: 0.85 },
                 { itemId: 'pocao_mana_menor', chance: 0.7 }
               ]
@@ -883,6 +910,9 @@ async function generateLocationData(loc, atlas, atlasById, options) {
     reinoId: loc.reinoId,
     bioma: loc.bioma,
     theme: loc.bioma || 'padrao',
+    dificuldade: loc.dificuldade || 'facil',
+    nivelRecomendado: lv,
+    isCrossroads: Boolean(loc.isCrossroads || (loc.conexoes || []).length >= 3),
     safeZone,
     isInterior: false,
     width: 1600,
@@ -988,12 +1018,50 @@ async function generateLocationData(loc, atlas, atlasById, options) {
       ]
     });
   });
+  // Interactive Crossroads Signpost Prop if map has 3+ routes or isCrossroads
+  if (mapJson.isCrossroads && portals.length >= 2) {
+    const signId = `placa_${loc.id}`;
+    if (!allNpcs.some((n) => n.id === signId)) {
+      const routeLines = portals
+        .filter((p) => p.type !== 'door')
+        .map((p) => {
+          const rLabel = p.routeType === 'secret' ? 'Rota Secreta' : p.routeType === 'shortcut' ? 'Atalho Perigoso' : 'Estrada';
+          return `${p.label} — ${rLabel} (Nv.${p.recommendedLevel || 1} · ${(p.targetDifficulty || 'facil').replace('_', ' ')})`;
+        });
+      allNpcs.push({
+        id: signId,
+        nome: `Placa de Encruzilhada`,
+        titulo: `${loc.nome} · Escolha seu Caminho`,
+        mapId: loc.id,
+        x: 800,
+        y: 410,
+        role: 'lore',
+        isPropOnly: true,
+        isObject: true,
+        cor: '#facc15',
+        corDetalhe: '#38bdf8',
+        dialogosPorCeu: {
+          '1': `Encruzilhada de ${loc.nome}. Destinos a partir daqui:\n• ${routeLines.join('\n• ')}`,
+          '2': `Encruzilhada sob nuvens sombrias:\n• ${routeLines.join('\n• ')}`,
+          '3': `Aviso de tempestade na encruzilhada:\n• ${routeLines.join('\n• ')}`
+        },
+        opcoesDialogo: portals
+          .filter((p) => p.type !== 'door')
+          .slice(0, 4)
+          .map((p) => ({
+            label: p.label,
+            resposta: `Destino: ${p.label} | Tipo: ${p.routeType === 'secret' ? 'Rota Secreta' : p.routeType === 'shortcut' ? 'Atalho Perigoso' : 'Estrada Principal'} | Nível Recomendado: ${p.recommendedLevel || 1} | Dificuldade: ${(p.targetDifficulty || 'facil').replace('_', ' ').toUpperCase()}.`
+          }))
+      });
+    }
+  }
   saveJson(npcsPath, allNpcs);
 
-  // Quests for Cities & Villages (linked to connected non-safe neighbor enemies)
-  if (safeZone && questGiverNpcId && Array.isArray(content.missoes)) {
+  // Side Quests for Cities, Villages, Crossroads, Dungeons & Fortresses (1-2 per location)
+  const shouldGenerateSideQuests = safeZone || mapJson.isCrossroads || isBossZone;
+  if (shouldGenerateSideQuests && questGiverNpcId) {
     const repKey = REALM_REPUTATION_KEY[loc.reinoId] || 'valenmar';
-    const neighborEnemyIds = [];
+    const neighborEnemyIds = [...createdEnemyIds];
     for (const nbId of loc.conexoes || []) {
       const nbMap = loadJson(path.join(MAPS_DATA_DIR, `${nbId}.json`), null);
       if (nbMap && Array.isArray(nbMap.spawns)) {
@@ -1004,17 +1072,39 @@ async function generateLocationData(loc, atlas, atlasById, options) {
     }
 
     const fallbackEnemyId = neighborEnemyIds[0] || (allEnemies[allEnemies.length - 1] && allEnemies[allEnemies.length - 1].id) || 'pirata_cabo';
-    content.missoes.slice(0, loc.tipo === 'cidade' ? 2 : 1).forEach((rawQ, idx) => {
-      const qid = slugId(`quest_${loc.id}_${idx + 1}`, `quest_${loc.id}_${idx + 1}`);
+    const rawQuests =
+      Array.isArray(content.missoes) && content.missoes.length > 0
+        ? content.missoes
+        : [
+            {
+              nome: isBossZone ? `Desafio Secreto: ${loc.nome}` : `Exploração em ${loc.nome}`,
+              descricao: `Investigue ${loc.nome} e derrote as ameaças da região de ${loc.reino}.`,
+              dialogoOferta: `Aventureiro, precisamos de ajuda nas trilhas de ${loc.nome}.`,
+              dialogoProgresso: `Continue a expedição em ${loc.nome}.`,
+              dialogoEntrega: `Excelente trabalho em ${loc.nome}!`
+            }
+          ];
+    const questCount = loc.tipo === 'cidade' || isBossZone ? 2 : 1;
+    const diff = loc.dificuldade || 'facil';
+
+    rawQuests.slice(0, questCount).forEach((rawQ, idx) => {
+      const qid = slugId(`side_${loc.id}_${idx + 1}`, `side_${loc.id}_${idx + 1}`);
       if (allQuests.some((q) => q.id === qid)) return;
       const targetEnemyId = neighborEnemyIds[idx % Math.max(1, neighborEnemyIds.length)] || fallbackEnemyId;
       const targetEnemy = allEnemies.find((e) => e.id === targetEnemyId);
+      const qDiff = idx === 1 && isBossZone ? 'quase_impossivel' : diff;
       allQuests.push({
         id: qid,
-        nome: String(rawQ.nome || `Patrulha em ${loc.nome}`).slice(0, 52),
+        category: 'side',
+        difficulty: qDiff,
+        recommendedLevel: lv + (idx === 1 ? 1 : 0),
+        recommendedParty: qDiff === 'quase_impossivel' ? '2-4' : qDiff === 'muito_dificil' ? '2-3' : '1',
+        targetMapId: loc.id,
+        nome: String(rawQ.nome || `Missão Secundária: ${loc.nome}`).slice(0, 52),
         npcId: questGiverNpcId,
-        prereqQuestId: idx > 0 ? slugId(`quest_${loc.id}_1`, `quest_${loc.id}_1`) : null,
-        repeatable: idx > 0,
+        prerequisiteQuestId: null,
+        prereqQuestId: null,
+        repeatable: idx > 0 && !isBossZone,
         descricao: String(rawQ.descricao || `Ajude a proteger as rotas ao redor de ${loc.nome}.`),
         objetivos: [
           {
@@ -1026,9 +1116,10 @@ async function generateLocationData(loc, atlas, atlasById, options) {
           }
         ],
         recompensas: {
-          xp: 70 + lv * 32 + idx * 40,
-          gold: 35 + lv * 18 + idx * 25,
-          reputation: { [repKey]: 10 + idx * 5 },
+          xp: 75 + lv * 35 + idx * 55,
+          gold: 40 + lv * 20 + idx * 35,
+          reputation: { [repKey]: 10 + idx * 6 },
+          ...(qDiff === 'quase_impossivel' ? { title: `Conquistador de ${loc.nome}` } : {}),
           classLevel3Gear: false
         },
         dialogoOferta: String(rawQ.dialogoOferta || `Precisamos de sua ajuda em ${loc.nome}.`),

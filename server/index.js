@@ -711,6 +711,13 @@ io.on('connection', (socket) => {
       questPayload = {
         status: qCtx.status,
         id: qCtx.quest.id,
+        category: qCtx.quest.category || 'side',
+        act: qCtx.quest.act || null,
+        difficulty: qCtx.quest.difficulty || 'facil',
+        recommendedLevel: qCtx.quest.recommendedLevel || 1,
+        recommendedParty: qCtx.quest.recommendedParty || '1',
+        targetMapId: qCtx.quest.targetMapId || null,
+        choices: Array.isArray(qCtx.quest.choices) ? qCtx.quest.choices : [],
         nome: qCtx.quest.nome,
         descricao: qCtx.quest.descricao,
         dialogo:
@@ -813,6 +820,7 @@ io.on('connection', (socket) => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
     const questId = typeof payload === 'string' ? payload : payload && payload.questId;
+    const choiceId = payload && typeof payload === 'object' ? payload.choiceId || null : null;
     const quest = QUESTS_BY_ID[questId];
     const npc = quest && findNearbyQuestGiver(player, quest);
     if (!npc) {
@@ -822,6 +830,7 @@ io.on('connection', (socket) => {
 
     const res = questSystem.turnInQuest(player, questId, {
       grantXp: (p, amount, now) => world.grantXp(p, amount, now, { applyMultiplier: false }),
+      choiceId,
       now: Date.now()
     });
     if (!res.ok) {
@@ -831,11 +840,25 @@ io.on('connection', (socket) => {
 
     savePlayerSafe(player);
     syncPlayerToSocket(socket, player);
+    const choiceTxt = res.choice ? ` [Escolha: ${res.choice.label.split(' (')[0]}]` : '';
     socket.emit('chat', {
       system: true,
-      text: `[Missão Entregue] "${res.quest.nome}" concluída! Recompensas: ${res.summary}.`
+      text: `[Missão Entregue] "${res.quest.nome}" concluída!${choiceTxt} Recompensas: ${res.summary}.`
     });
     sendNpcDialogue(player, npc.id);
+  });
+
+  socket.on('quest:pin', (payload) => {
+    const player = activePlayers.get(socket.id);
+    if (!player) return;
+    const questId = typeof payload === 'string' ? payload : payload && payload.questId;
+    const res = questSystem.pinQuest(player, questId || null);
+    if (!res.ok) {
+      socket.emit('errorMsg', res.error);
+      return;
+    }
+    savePlayerSafe(player);
+    syncPlayerToSocket(socket, player);
   });
 
   socket.on('shop:buy', (payload) => {

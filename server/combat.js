@@ -5,6 +5,83 @@ const CRIT_MULTIPLIER = 1.75;
 const ENEMY_RADIUS = 17;
 const PLAYER_RADIUS = 15;
 
+const DIFFICULTY_PROFILES = {
+  facil: {
+    id: 'facil',
+    hpMult: 1.0,
+    dmgMult: 1.0,
+    defBonus: 0,
+    enrageAtPct: 0,
+    enrageSpeedMult: 1.0,
+    enrageDmgMult: 1.0,
+    telegraphEnabled: false,
+    telegraphRadius: 0,
+    telegraphDelayMs: 1200,
+    telegraphCooldownMs: 0
+  },
+  moderado: {
+    id: 'moderado',
+    hpMult: 1.15,
+    dmgMult: 1.1,
+    defBonus: 2,
+    enrageAtPct: 0,
+    enrageSpeedMult: 1.0,
+    enrageDmgMult: 1.0,
+    telegraphEnabled: false,
+    telegraphRadius: 72,
+    telegraphDelayMs: 1250,
+    telegraphCooldownMs: 9000
+  },
+  dificil: {
+    id: 'dificil',
+    hpMult: 1.35,
+    dmgMult: 1.25,
+    defBonus: 5,
+    enrageAtPct: 0.4,
+    enrageSpeedMult: 1.15,
+    enrageDmgMult: 1.2,
+    telegraphEnabled: false,
+    telegraphRadius: 82,
+    telegraphDelayMs: 1200,
+    telegraphCooldownMs: 7600
+  },
+  muito_dificil: {
+    id: 'muito_dificil',
+    hpMult: 1.65,
+    dmgMult: 1.45,
+    defBonus: 11,
+    enrageAtPct: 0.5,
+    enrageSpeedMult: 1.28,
+    enrageDmgMult: 1.32,
+    telegraphEnabled: true,
+    telegraphRadius: 92,
+    telegraphDelayMs: 1200,
+    telegraphCooldownMs: 6200
+  },
+  quase_impossivel: {
+    id: 'quase_impossivel',
+    hpMult: 2.25,
+    dmgMult: 1.75,
+    defBonus: 18,
+    enrageAtPct: 0.5,
+    enrageSpeedMult: 1.38,
+    enrageDmgMult: 1.45,
+    telegraphEnabled: true,
+    telegraphRadius: 108,
+    telegraphDelayMs: 1150,
+    telegraphCooldownMs: 4900
+  }
+};
+
+function getDifficultyProfile(difficulty) {
+  return DIFFICULTY_PROFILES[difficulty] || DIFFICULTY_PROFILES.facil;
+}
+
+function computeEnemyDefenseFactor(enemy) {
+  const def = Math.max(0, Number(enemy && enemy.def) || 0);
+  return 100 / (100 + def * 3.5);
+}
+
 function angleDiff(a, b) {
   let diff = a - b;
   while (diff > Math.PI) diff -= Math.PI * 2;
@@ -596,6 +673,9 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
 
   return {
     CRIT_MULTIPLIER,
+    DIFFICULTY_PROFILES,
+    getDifficultyProfile,
+    computeEnemyDefenseFactor,
     checkSkillRequirements,
     syncUnlockedSkills,
     getPlayerCombatModifiers,
@@ -606,5 +686,8 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
 }
 
 module.exports = {
-  createCombatSystem
+  createCombatSystem,
+  DIFFICULTY_PROFILES,
+  getDifficultyProfile,
+  computeEnemyDefenseFactor
 };

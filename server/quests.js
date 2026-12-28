@@ -19,7 +19,7 @@ const LEVEL3_REWARD_BY_CLASS = {
 function createQuestSystem({ questsList, questsById, itemsById, inventorySystem }) {
   function ensureQuestStruct(player) {
     if (!player.quests || typeof player.quests !== 'object') {
-      player.quests = { active: {}, completed: [] };
+      player.quests = { active: {}, completed: [], choices: {}, titles: [], pinnedQuestId: null };
     }
     if (!player.quests.active || typeof player.quests.active !== 'object') {
       player.quests.active = {};
@@ -27,7 +27,24 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
     if (!Array.isArray(player.quests.completed)) {
       player.quests.completed = [];
     }
+    if (!player.quests.choices || typeof player.quests.choices !== 'object') {
+      player.quests.choices = {};
+    }
+    if (!Array.isArray(player.quests.titles)) {
+      player.quests.titles = [];
+    }
     return player.quests;
+  }
+
+  function grantTitle(player, title) {
+    if (!title || typeof title !== 'string') return false;
+    const q = ensureQuestStruct(player);
+    if (!q.titles.includes(title)) {
+      q.titles.push(title);
+      q.activeTitle = title;
+      return true;
+    }
+    return false;
   }
 
   function countItemInInventory(player, itemId) {
@@ -50,31 +67,44 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
     return (quest.objetivos || []).every((obj) => getObjectiveCount(player, quest, obj) >= obj.required);
   }
 
+  function getPrereqId(quest) {
+    return quest.prerequisiteQuestId || quest.prereqQuestId || null;
+  }
+
   function canAcceptQuest(player, quest) {
     const q = ensureQuestStruct(player);
     if (!quest.repeatable && q.completed.includes(quest.id)) return false;
     if (q.active[quest.id]) return false;
-    if (quest.prereqQuestId && !q.completed.includes(quest.prereqQuestId)) return false;
+    const prereq = getPrereqId(quest);
+    if (prereq && !q.completed.includes(prereq)) return false;
     return true;
+  }
+
+  function sortMainFirst(list) {
+    return [...list].sort((a, b) => {
+      const aMain = a.category === 'main' ? 0 : 1;
+      const bMain = b.category === 'main' ? 0 : 1;
+      if (aMain !== bMain) return aMain - bMain;
+      return (a.recommendedLevel || 1) - (b.recommendedLevel || 1);
+    });
   }
 
   function getNpcQuestContext(player, npcId) {
     const q = ensureQuestStruct(player);
-    const npcQuests = questsList.filter((quest) => quest.npcId === npcId || quest.boardNpcId === npcId);
+    const npcQuests = sortMainFirst(
+      questsList.filter((quest) => quest.npcId === npcId || quest.boardNpcId === npcId)
+    );
 
-    // 1. Prioritize ready-to-turn-in quest
     for (const quest of npcQuests) {
       if (q.active[quest.id] && isQuestReady(player, quest)) {
         return { status: 'turnin', quest };
       }
     }
-    // 2. Next, available quest to accept
     for (const quest of npcQuests) {
       if (canAcceptQuest(player, quest)) {
         return { status: 'available', quest };
       }
     }
-    // 3. Next, active in-progress quest
     for (const quest of npcQuests) {
       if (q.active[quest.id]) {
         return { status: 'active', quest };
@@ -102,8 +132,24 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
       acceptedAt: Date.now(),
       progress
     };
+    if (!q.pinnedQuestId || quest.category === 'main') {
+      q.pinnedQuestId = quest.id;
+    }
 
     return { ok: true, quest };
+  }
+
+  function pinQuest(player, questId) {
+    const q = ensureQuestStruct(player);
+    if (!questId) {
+      q.pinnedQuestId = null;
+      return { ok: true };
+    }
+    if (!q.active[questId]) {
+      return { ok: false, error: 'Aceite a missão antes de fixá-la no HUD.' };
+    }
+    q.pinnedQuestId = questId;
+    return { ok: true, pinnedQuestId: questId };
   }
 
   function onEnemyKilled(player, enemyTemplateId, { socket } = {}) {
@@ -153,7 +199,6 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
         }
       }
 
-      // Special guaranteed quest item drop: Capitão do Naufrágio -> Pedra Oval Azul-Safira
       if (quest.id === 'quest_pedra_safira' && enemyTemplateId === 'capitao_naufragio') {
         if (countItemInInventory(player, 'pedra_oval_safira') === 0) {
           const added = inventorySystem.addItemToInventory(player, 'pedra_oval_safira');
@@ -184,7 +229,7 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
     return updated;
   }
 
-  function turnInQuest(player, questId, { grantXp, now = Date.now() }) {
+  function turnInQuest(player, questId, { grantXp, choiceId = null, now = Date.now() }) {
     const quest = questsById[questId];
     if (!quest) {
       return { ok: false, error: 'Missão não encontrada.' };
@@ -197,7 +242,15 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
       return { ok: false, error: 'Você ainda não completou todos os objetivos desta missão.' };
     }
 
-    // Consume required quest items
+    let chosenOption = null;
+    if (Array.isArray(quest.choices) && quest.choices.length > 0) {
+      chosenOption = quest.choices.find((c) => c.id === choiceId) || null;
+      if (!chosenOption) {
+        return { ok: false, error: 'Escolha uma das decisões disponíveis para concluir esta missão.' };
+      }
+      q.choices[quest.id] = chosenOption.id;
+    }
+
     for (const obj of quest.objetivos || []) {
       if (obj.tipo === 'item') {
         let toRemove = obj.required;
@@ -211,6 +264,10 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
     }
 
     delete q.active[quest.id];
+    if (q.pinnedQuestId === quest.id) {
+      const remaining = Object.keys(q.active);
+      q.pinnedQuestId = remaining[0] || null;
+    }
     if (!q.completed.includes(quest.id)) {
       q.completed.push(quest.id);
     }
@@ -218,21 +275,29 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
     const rew = quest.recompensas || {};
     const grantedSummary = [];
 
-    if (rew.xp) {
-      grantXp(player, rew.xp, now);
-      grantedSummary.push(`+${rew.xp} XP`);
+    const totalXp = (rew.xp || 0) + (chosenOption && chosenOption.bonusXp ? chosenOption.bonusXp : 0);
+    if (totalXp > 0) {
+      grantXp(player, totalXp, now);
+      grantedSummary.push(`+${totalXp} XP`);
     }
 
-    if (rew.gold) {
-      player.gold = (player.gold || 0) + rew.gold;
-      grantedSummary.push(`+${rew.gold} Ouro`);
+    const totalGold = (rew.gold || 0) + (chosenOption && chosenOption.bonusGold ? chosenOption.bonusGold : 0);
+    if (totalGold > 0) {
+      player.gold = (player.gold || 0) + totalGold;
+      grantedSummary.push(`+${totalGold} Ouro`);
     }
 
-    if (rew.reputation && typeof rew.reputation === 'object') {
+    const repMerged = { ...(rew.reputation || {}) };
+    if (chosenOption && chosenOption.bonusReputation) {
+      for (const [fac, val] of Object.entries(chosenOption.bonusReputation)) {
+        repMerged[fac] = (repMerged[fac] || 0) + val;
+      }
+    }
+    if (Object.keys(repMerged).length > 0) {
       if (!player.reputation) player.reputation = {};
-      for (const [faction, amount] of Object.entries(rew.reputation)) {
+      for (const [faction, amount] of Object.entries(repMerged)) {
         player.reputation[faction] = (player.reputation[faction] || 0) + amount;
-        grantedSummary.push(`+${amount} Reputação (${faction})`);
+        grantedSummary.push(`+${amount} Rep. (${faction})`);
       }
     }
 
@@ -246,9 +311,15 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
       }
     }
 
+    const earnedTitle = (chosenOption && chosenOption.title) || rew.title || null;
+    if (earnedTitle && grantTitle(player, earnedTitle)) {
+      grantedSummary.push(`Título: "${earnedTitle}"`);
+    }
+
     return {
       ok: true,
       quest,
+      choice: chosenOption,
       rewardItem,
       summary: grantedSummary.join(', ')
     };
@@ -257,11 +328,13 @@ function createQuestSystem({ questsList, questsById, itemsById, inventorySystem 
   return {
     LEVEL3_REWARD_BY_CLASS,
     ensureQuestStruct,
+    grantTitle,
     getObjectiveCount,
     isQuestReady,
     canAcceptQuest,
     getNpcQuestContext,
     acceptQuest,
+    pinQuest,
     onEnemyKilled,
     turnInQuest
   };

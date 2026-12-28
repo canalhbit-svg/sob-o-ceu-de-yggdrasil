@@ -307,15 +307,17 @@ export class VfxSystem {
     }
 
     const duration =
-      effect.type === 'levelup'
-        ? 1150
-        : effect.type === 'explosion'
-          ? 500
-          : effect.type === 'ring'
-            ? 560
-            : effect.type === 'dash'
-              ? 320
-              : 320;
+      effect.type === 'telegraph'
+        ? Math.max(400, Number(effect.delayMs) || 1200)
+        : effect.type === 'levelup'
+          ? 1150
+          : effect.type === 'explosion'
+            ? 500
+            : effect.type === 'ring'
+              ? 560
+              : effect.type === 'dash'
+                ? 320
+                : 320;
 
     this.activeVfx.push({
       ...effect,
@@ -801,6 +803,40 @@ export class VfxSystem {
         ctx.arc(0, 0, r, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
+      } else if (fx.type === 'telegraph') {
+        // Boss / High-difficulty pulsing red danger zone filling over delayMs (~1.2s)
+        const r = fx.radius || 90;
+        const pulse = 0.65 + 0.35 * Math.sin(now / 75);
+        ctx.translate(fx.x, fx.y);
+
+        // Outer translucent danger zone
+        ctx.fillStyle = `rgba(239, 68, 68, ${(0.16 + pulse * 0.14).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Inner expanding countdown fill (reaches border at t = 1 -> detonation!)
+        const fillR = r * Math.min(1, t);
+        ctx.fillStyle = `rgba(220, 38, 38, ${(0.24 + t * 0.34).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, fillR, fillR * 0.62, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pulsing warning border
+        ctx.strokeStyle = t > 0.78 ? '#fef08a' : '#ef4444';
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Center danger emblem
+        ctx.font = '900 18px "Cinzel", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('⚠', 0, 0);
       } else if (fx.type === 'explosion') {
         const r = (fx.radius || 75) * (0.28 + easeOut * 0.78);
         ctx.globalAlpha = alpha;

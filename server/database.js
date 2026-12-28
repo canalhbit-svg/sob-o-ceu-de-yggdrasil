@@ -22,7 +22,11 @@ const DEFAULT_REPUTATION_OBJ = {
 
 const DEFAULT_QUESTS_OBJ = {
   active: {},
-  completed: []
+  completed: [],
+  choices: {},
+  titles: [],
+  activeTitle: null,
+  pinnedQuestId: null
 };
 
 const DEFAULT_APPEARANCE_OBJ = {
@@ -159,9 +163,14 @@ function normalizeHotbar(raw) {
 
 function normalizeQuests(raw) {
   const parsed = parseJsonSafe(raw, {});
+  const src = parsed && typeof parsed === 'object' ? parsed : {};
   return {
-    active: parsed && typeof parsed.active === 'object' && !Array.isArray(parsed.active) ? parsed.active : {},
-    completed: Array.isArray(parsed && parsed.completed) ? parsed.completed : []
+    active: src.active && typeof src.active === 'object' && !Array.isArray(src.active) ? src.active : {},
+    completed: Array.isArray(src.completed) ? src.completed : [],
+    choices: src.choices && typeof src.choices === 'object' && !Array.isArray(src.choices) ? src.choices : {},
+    titles: Array.isArray(src.titles) ? src.titles : [],
+    activeTitle: typeof src.activeTitle === 'string' ? src.activeTitle : null,
+    pinnedQuestId: typeof src.pinnedQuestId === 'string' ? src.pinnedQuestId : null
   };
 }
 

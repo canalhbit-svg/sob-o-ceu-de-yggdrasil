@@ -366,6 +366,10 @@
           <small>C</small>
           <span id="stat-points-dot" class="badge-dot">0</span>
         </button>
+        <button id="btn-open-journal" type="button" class="dock-btn" title="Diário de Missões (J)">
+          <span class="dock-ico">📖</span>
+          <small>J</small>
+        </button>
         <button id="btn-open-atlas" type="button" class="dock-btn" title="Atlas dos Reinos (M)">
           <span class="dock-ico">🗺</span>
           <small>M</small>
@@ -506,6 +510,23 @@
           <div id="npc-dialog-topics" class="npc-topics-bar hidden"></div>
           <div id="npc-quest-box" class="npc-quest-box hidden"></div>
           <div id="npc-dialog-actions" class="npc-actions"></div>
+        </div>
+      </section>
+
+      <section id="panel-journal" class="game-panel journal-panel hidden" aria-label="Diário de Missões">
+        <div class="panel-header">
+          <div>
+            <h2>Diário de Missões</h2>
+            <small id="journal-summary" class="panel-sub-inline">Campanha Principal &amp; Side Quests</small>
+          </div>
+          <button type="button" class="panel-close" data-close-panel>✕</button>
+        </div>
+        <div class="panel-body">
+          <div class="shop-tabs">
+            <button id="journal-tab-main" type="button" class="tab-btn active">★ Campanha Principal</button>
+            <button id="journal-tab-side" type="button" class="tab-btn">◆ Side Quests</button>
+          </div>
+          <div id="journal-list" class="journal-list"></div>
         </div>
       </section>
 

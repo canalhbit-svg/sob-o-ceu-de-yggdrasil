@@ -1,25 +1,20 @@
 [
   {
     "id": "quest_cais_piratas",
-    "nome": "Limpeza no Cabo dos Naufrágios",
+    "category": "main",
+    "act": 1,
+    "difficulty": "facil",
+    "recommendedLevel": 1,
+    "recommendedParty": "1",
+    "targetMapId": "cabo_dos_naufragios",
+    "nome": "Ato I: Limpeza no Cabo dos Naufrágios",
     "npcId": "mestre_cais",
+    "prerequisiteQuestId": null,
     "prereqQuestId": null,
     "descricao": "Atravesse o portal leste para o Cabo dos Naufrágios, derrote 3 Piratas do Cabo e 2 Contrabandistas e retorne a Mestre Torin.",
     "objetivos": [
-      {
-        "id": "kill_pirata",
-        "tipo": "kill",
-        "enemyId": "pirata_cabo",
-        "label": "Pirata do Cabo",
-        "required": 3
-      },
-      {
-        "id": "kill_contrabandista",
-        "tipo": "kill",
-        "enemyId": "contrabandista",
-        "label": "Contrabandista",
-        "required": 2
-      }
+      { "id": "kill_pirata", "tipo": "kill", "enemyId": "pirata_cabo", "label": "Pirata do Cabo", "required": 3 },
+      { "id": "kill_contrabandista", "tipo": "kill", "enemyId": "contrabandista", "label": "Contrabandista", "required": 2 }
     ],
     "recompensas": {
       "xp": 80,
@@ -29,44 +24,377 @@
     },
     "dialogoOferta": "Os piratas e contrabandistas estão bloqueando os barcos que chegam pelo Cabo dos Naufrágios. Derrote 3 Piratas do Cabo e 2 Contrabandistas e volte aqui — pago bem pelo serviço.",
     "dialogoProgresso": "O Cabo dos Naufrágios fica logo após o portal leste. Volte assim que tiver dado conta dos 3 Piratas do Cabo e 2 Contrabandistas.",
-    "dialogoEntrega": "Excelente trabalho! O cais já respira mais aliviado. Aqui está sua recompensa — e fale comigo novamente, pois descobri algo estranho entre as cargas saqueadas."
+    "dialogoEntrega": "Excelente trabalho! O cais já respira mais aliviado. Fale comigo novamente: descobri algo extraordinário entre as cargas saqueadas."
   },
   {
     "id": "quest_pedra_safira",
-    "nome": "A Carga Quente do Cabo",
+    "category": "main",
+    "act": 1,
+    "difficulty": "facil",
+    "recommendedLevel": 2,
+    "recommendedParty": "1",
+    "targetMapId": "cabo_dos_naufragios",
+    "nome": "Ato I: A Carga Quente do Cabo",
     "npcId": "mestre_cais",
+    "prerequisiteQuestId": "quest_cais_piratas",
     "prereqQuestId": "quest_cais_piratas",
-    "descricao": "Derrote o mini-chefe Capitão do Naufrágio no Cabo dos Naufrágios para recuperar a Pedra Oval Azul-Safira e leve-a a Mestre Torin.",
+    "descricao": "Derrote o mini-chefe Capitão do Naufrágio no Cabo dos Naufrágios para recuperar a Pedra Oval Azul-Safira e decida a qual facção entregar a relíquia.",
     "objetivos": [
+      { "id": "kill_capitao", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Capitão do Naufrágio", "required": 1 },
+      { "id": "item_pedra", "tipo": "item", "itemId": "pedra_oval_safira", "label": "Pedra Oval Azul-Safira", "required": 1 }
+    ],
+    "choices": [
       {
-        "id": "kill_capitao",
-        "tipo": "kill",
-        "enemyId": "capitao_naufragio",
-        "label": "Capitão do Naufrágio",
-        "required": 1
+        "id": "alianca_valenmar",
+        "label": "Entregar à Aliança Mercantil de Valenmar (+35 Rep. Valenmar, +60 Ouro)",
+        "descricao": "Fortalece o comércio livre da costa e garante patrocínio de Porto Valenmar.",
+        "bonusReputation": { "valenmar": 35 },
+        "bonusGold": 60,
+        "title": "Benfeitor de Valenmar"
       },
       {
-        "id": "item_pedra",
-        "tipo": "item",
-        "itemId": "pedra_oval_safira",
-        "label": "Pedra Oval Azul-Safira",
-        "required": 1
+        "id": "guardioes_khar",
+        "label": "Enviar aos Guardiões de Khar-Yggdras (+35 Rep. Khar-Yggdras, +60 XP)",
+        "descricao": "Os eruditos da montanha estudarão o calor ancestral da pedra nas forjas.",
+        "bonusReputation": { "khar_yggdras": 35 },
+        "bonusXp": 60,
+        "title": "Enviado da Montanha"
       }
     ],
     "recompensas": {
       "xp": 180,
       "gold": 100,
-      "reputation": { "valenmar": 25 },
+      "reputation": { "valenmar": 15 },
       "classLevel3Gear": true
     },
-    "dialogoOferta": "Os vigias relataram que o Capitão do Naufrágio roubou uma carga selada idêntica à caixa brilhante do nosso cais: uma Pedra Oval Azul-Safira, misteriosamente quente ao toque e indestrutível. Derrote o Capitão no Cabo e traga a pedra de volta!",
-    "dialogoProgresso": "O Capitão do Naufrágio ronda os destroços no lado leste do Cabo dos Naufrágios. Traga a Pedra Oval Azul-Safira em segurança.",
-    "dialogoEntrega": "Pelos céus de Yggdrasil... ela pulsa com um calor ancestral! Você salvou uma relíquia valiosíssima para Valenmar. Receba ouro, honra no porto e este equipamento especial para sua jornada!"
+    "dialogoOferta": "O Capitão do Naufrágio roubou uma carga selada idêntica à caixa brilhante do cais: uma Pedra Oval Azul-Safira, quente ao toque e indestrutível. Derrote-o e traga a pedra — depois decidiremos quem deve guardá-la!",
+    "dialogoProgresso": "O Capitão do Naufrágio ronda os destroços no lado leste do Cabo dos Naufrágios. Traga a Pedra Oval Azul-Safira.",
+    "dialogoEntrega": "Ela pulsa com calor ancestral! Tanto a Aliança Mercantil de Valenmar quanto os Guardiões de Khar-Yggdras disputam sua guarda. A quem você entrega a Pedra Oval Azul-Safira?"
+  },
+  {
+    "id": "quest_main_03_encruzilhada_falesia",
+    "category": "main",
+    "act": 1,
+    "difficulty": "facil",
+    "recommendedLevel": 3,
+    "recommendedParty": "1",
+    "targetMapId": "estrada_da_falesia",
+    "nome": "Ato I: A Encruzilhada da Falésia",
+    "npcId": "almirante_voss",
+    "prerequisiteQuestId": "quest_pedra_safira",
+    "prereqQuestId": "quest_pedra_safira",
+    "descricao": "Apresente-se ao Almirante Voss na Capitania, liberando as rotas além de Porto Valenmar rumo à Estrada da Falésia e ao Forte da Âncora Velha.",
+    "objetivos": [
+      { "id": "kill_patrulha_cabo", "tipo": "kill", "enemyId": "pirata_cabo", "label": "Patrulheiros Costeiros", "required": 3 }
+    ],
+    "recompensas": { "xp": 220, "gold": 120, "reputation": { "valenmar": 20 } },
+    "dialogoOferta": "Com a Pedra Safira sob guarda, o céu sobre Yggdrasil dá sinais de agitação. Limpe os últimos batedores costeiros e parta pela Estrada da Falésia — lá você escolherá seguir para Khar-Yggdras ou para Aethel-Sylva!",
+    "dialogoProgresso": "Conclua a patrulha costeira e retorne à Capitania para receber sua carta de passagem continental.",
+    "dialogoEntrega": "Sua carta de passagem está selada! A partir da Estrada da Falésia, os caminhos do continente se abrem diante de você."
+  },
+  {
+    "id": "quest_main_04_estrada_pedras",
+    "category": "main",
+    "act": 1,
+    "difficulty": "moderado",
+    "recommendedLevel": 4,
+    "recommendedParty": "1",
+    "targetMapId": "estrada_das_pedras",
+    "nome": "Ato I: A Marcha para Khar-Yggdras",
+    "npcId": "ferreiro_dorn",
+    "prerequisiteQuestId": "quest_main_03_encruzilhada_falesia",
+    "prereqQuestId": "quest_main_03_encruzilhada_falesia",
+    "descricao": "Suba pelas Terras Altas através da Estrada das Pedras para investigar os tremores que atingem as forjas de Khar-Yggdras.",
+    "objetivos": [
+      { "id": "kill_guarda_cabo", "tipo": "kill", "enemyId": "contrabandista", "label": "Saqueadores das Rotas", "required": 4 }
+    ],
+    "recompensas": { "xp": 300, "gold": 160, "reputation": { "khar_yggdras": 25 } },
+    "dialogoOferta": "Caravanas vindas da Estrada das Pedras dizem que as forjas profundas de Khar-Yggdras estremeceram! Despache os saqueadores da rota e leve meu selo ao Posto de Pedra-Fria.",
+    "dialogoProgresso": "As estradas que sobem da costa precisam ficar limpas para que o ferro continue descendo.",
+    "dialogoEntrega": "Os anões de Khar-Yggdras já conhecem seu nome agora. Siga rumo à Capital na Rocha!"
+  },
+  {
+    "id": "quest_main_05_forjas_profundas",
+    "category": "main",
+    "act": 1,
+    "difficulty": "moderado",
+    "recommendedLevel": 6,
+    "recommendedParty": "1-2",
+    "targetMapId": "forjas_profundas",
+    "nome": "Ato I: Chamas sob a Montanha",
+    "npcId": "ferreiro_dorn",
+    "prerequisiteQuestId": "quest_main_04_estrada_pedras",
+    "prereqQuestId": "quest_main_04_estrada_pedras",
+    "descricao": "Investigue as Minas Profundas e as Forjas Profundas em Khar-Yggdras, onde runas antigas reagiram à mudança do Céu Dinâmico.",
+    "objetivos": [
+      { "id": "kill_capitao_forja", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Líder Saqueador da Rota", "required": 1 }
+    ],
+    "recompensas": { "xp": 420, "gold": 220, "reputation": { "khar_yggdras": 35 }, "title": "Martelo das Terras Altas" },
+    "dialogoOferta": "As runas do Portal Selado da Montanha começaram a brilhar na mesma frequência da Pedra Safira! Vença o líder que bloqueia nossa rota e recupere o mapa das Forjas Profundas.",
+    "dialogoProgresso": "Mantenha a guarda erguida — a dificuldade das Terras Altas exige equipamentos bem forjados.",
+    "dialogoEntrega": "As chamas ancestrais responderam ao seu chamado. O Ato I está completo — agora os Bosques de Aethel-Sylva nos aguardam!"
+  },
+  {
+    "id": "quest_main_06_borda_esmeralda",
+    "category": "main",
+    "act": 2,
+    "difficulty": "moderado",
+    "recommendedLevel": 7,
+    "recommendedParty": "1-2",
+    "targetMapId": "trilha_esmeralda",
+    "nome": "Ato II: O Chamado de Aethel-Sylva",
+    "npcId": "comandante_serena",
+    "prerequisiteQuestId": "quest_main_05_forjas_profundas",
+    "prereqQuestId": "quest_main_05_forjas_profundas",
+    "descricao": "Adentre a Borda da Floresta Esmeralda e conquiste a confiança dos guardiões da Cidadela das Copas.",
+    "objetivos": [
+      { "id": "kill_ameaca_ato2", "tipo": "kill", "enemyId": "pirata_cabo", "label": "Invasores de Fronteira", "required": 5 }
+    ],
+    "recompensas": { "xp": 540, "gold": 280, "reputation": { "aethel_sylva": 30 } },
+    "dialogoOferta": "Batedores dos Bosques de Aethel-Sylva relataram raízes corrompidas reagindo à tempestade no cume. Prove sua força e abra passagem pela Trilha Esmeralda.",
+    "dialogoProgresso": "A floresta de Aethel-Sylva testa cada passo. Conclua a limpeza de fronteira e retorne.",
+    "dialogoEntrega": "Os arqueiros das copas erguem seus arcos em saudação a você. A Biblioteca Antiga aguarda sua visita."
+  },
+  {
+    "id": "quest_main_07_biblioteca_raizes",
+    "category": "main",
+    "act": 2,
+    "difficulty": "dificil",
+    "recommendedLevel": 9,
+    "recommendedParty": "1-2",
+    "targetMapId": "biblioteca_antiga",
+    "nome": "Ato II: Códice da Biblioteca Antiga",
+    "npcId": "cartografo_tomas",
+    "prerequisiteQuestId": "quest_main_06_borda_esmeralda",
+    "prereqQuestId": "quest_main_06_borda_esmeralda",
+    "descricao": "Recupere os registros estelares da Biblioteca Antiga das Raízes em Aethel-Sylva para decifrar o ciclo do Céu Dinâmico.",
+    "objetivos": [
+      { "id": "kill_guardioes_codice", "tipo": "kill", "enemyId": "caranguejo_recife", "label": "Guardiões de Pedra/Casco", "required": 5 }
+    ],
+    "recompensas": { "xp": 680, "gold": 340, "reputation": { "aethel_sylva": 35 } },
+    "dialogoOferta": "O Cartógrafo Tomás descobriu que a Biblioteca Antiga de Aethel-Sylva guarda o mapa original do anel de nuvens de Yggdrasil! Ajude a desbloquear os selos externos.",
+    "dialogoProgresso": "Os guardiões blindados não caem facilmente — use habilidades de área e controle.",
+    "dialogoEntrega": "Incrível! Os pergaminhos confirmam que existem dois caminhos para o próximo selo: os Planaltos de Sol-Drakkar ou o Arquipélago das Marés."
+  },
+  {
+    "id": "quest_main_08_coracao_seiva",
+    "category": "main",
+    "act": 2,
+    "difficulty": "dificil",
+    "recommendedLevel": 11,
+    "recommendedParty": "2",
+    "targetMapId": "coracao_da_seiva",
+    "nome": "Ato II: Encruzilhada dos Dois Reinos",
+    "npcId": "cartografo_tomas",
+    "prerequisiteQuestId": "quest_main_07_biblioteca_raizes",
+    "prereqQuestId": "quest_main_07_biblioteca_raizes",
+    "descricao": "Purifique o Coração da Seiva e escolha qual reino apoiar primeiro na busca pelas Chaves do Horizonte: Sol-Drakkar ou Arquipélago das Marés.",
+    "objetivos": [
+      { "id": "kill_coracao", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Guardião Corrompido", "required": 1 }
+    ],
+    "choices": [
+      {
+        "id": "rota_sol_drakkar",
+        "label": "Pacto com os Planaltos de Sol-Drakkar (+45 Rep. Sol-Drakkar, +180 Ouro)",
+        "descricao": "Foca nas caravanas douradas e nos espelhos solares do deserto.",
+        "bonusReputation": { "sol_drakkar": 45 },
+        "bonusGold": 180,
+        "title": "Campeão dos Planaltos"
+      },
+      {
+        "id": "rota_arquipelago",
+        "label": "Aliança com o Arquipélago das Marés (+45 Rep. Valenmar, +220 XP)",
+        "descricao": "Navega pelas rotas corsárias de Ilha Livre em busca das pérolas arcanas.",
+        "bonusReputation": { "valenmar": 45 },
+        "bonusXp": 220,
+        "title": "Navegador das Marés"
+      }
+    ],
+    "recompensas": { "xp": 840, "gold": 420, "reputation": { "aethel_sylva": 30 } },
+    "dialogoOferta": "O Coração da Seiva pulsa em harmonia com os céus! Purifique o guardião e decida com qual potência do sul selaremos nossa próxima aliança.",
+    "dialogoProgresso": "O desafio aqui já entra no nível Difícil — leve poções extras e coordene suas habilidades.",
+    "dialogoEntrega": "A seiva brilha novamente! Agora escolha qual frente receberá nossa bandeira diplomática."
+  },
+  {
+    "id": "quest_main_09_cidadela_marmore",
+    "category": "main",
+    "act": 2,
+    "difficulty": "dificil",
+    "recommendedLevel": 12,
+    "recommendedParty": "2",
+    "targetMapId": "cidadela_de_marmore",
+    "nome": "Ato II: Espelhos da Cidadela de Mármore",
+    "npcId": "lyra_mercadora",
+    "prerequisiteQuestId": "quest_main_08_coracao_seiva",
+    "prereqQuestId": "quest_main_08_coracao_seiva",
+    "descricao": "Negocie com os alquimistas de Sol-Drakkar na Cidadela de Mármore e recupere lentes prismáticas das Estepes Douradas.",
+    "objetivos": [
+      { "id": "kill_sol_patrulha", "tipo": "kill", "enemyId": "contrabandista", "label": "Salteadores de Caravana", "required": 6 }
+    ],
+    "recompensas": { "xp": 980, "gold": 500, "reputation": { "sol_drakkar": 40 } },
+    "dialogoOferta": "As caravanas de Sol-Drakkar perderam lentes solares essenciais para calibrar o Observatório Celeste. Recupere-as dos salteadores!",
+    "dialogoProgresso": "As estradas douradas são implacáveis — evite cercos e gerencie bem sua Mana.",
+    "dialogoEntrega": "Com essas lentes solares, já podemos enxergar além das nuvens de tempestade!"
+  },
+  {
+    "id": "quest_main_10_templo_soterrado",
+    "category": "main",
+    "act": 2,
+    "difficulty": "muito_dificil",
+    "recommendedLevel": 14,
+    "recommendedParty": "2-3",
+    "targetMapId": "templo_soterrado",
+    "nome": "Ato II: O Selo do Templo Soterrado",
+    "npcId": "comandante_serena",
+    "prerequisiteQuestId": "quest_main_09_cidadela_marmore",
+    "prereqQuestId": "quest_main_09_cidadela_marmore",
+    "descricao": "Sobreviva ao Cânion Vulcânico e conquiste o Primeiro Selo Celeste no Templo Soterrado de Sol-Drakkar (Dificuldade Muito Difícil).",
+    "objetivos": [
+      { "id": "kill_templo_chefe", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Campeão do Selo Solar", "required": 2 }
+    ],
+    "recompensas": { "xp": 1250, "gold": 680, "reputation": { "sol_drakkar": 50 }, "title": "Quebrador do Selo Solar" },
+    "dialogoOferta": "Aviso da Guilda: o Templo Soterrado é classificado como MUITO DIFÍCIL. Chefes lá dentro executam golpes em área telegrafados — desvie dos círculos vermelhos no chão!",
+    "dialogoProgresso": "Fique atento às zonas vermelhas pulsantes no chão durante o combate contra chefes.",
+    "dialogoEntrega": "O Primeiro Selo Celeste brilha em suas mãos! Agora precisamos da Chave das Marés no Arquipélago."
+  },
+  {
+    "id": "quest_main_11_ilha_livre",
+    "category": "main",
+    "act": 2,
+    "difficulty": "muito_dificil",
+    "recommendedLevel": 15,
+    "recommendedParty": "2-3",
+    "targetMapId": "ilha_livre",
+    "nome": "Ato II: Bandeira sobre Ilha Livre",
+    "npcId": "almirante_voss",
+    "prerequisiteQuestId": "quest_main_10_templo_soterrado",
+    "prereqQuestId": "quest_main_10_templo_soterrado",
+    "descricao": "Atravesse o Arquipélago das Marés até Ilha Livre e negocie passagem pelo Porto das Velas Negras.",
+    "objetivos": [
+      { "id": "kill_corsarios_ilha", "tipo": "kill", "enemyId": "pirata_cabo", "label": "Corsários da Frota Negra", "required": 7 }
+    ],
+    "recompensas": { "xp": 1450, "gold": 780, "reputation": { "valenmar": 50 } },
+    "dialogoOferta": "A Frota das Velas Negras bloqueou as rotas entre Sol-Drakkar e o Arquipélago. Mostre a eles que o mar sob Yggdrasil pertence aos livres!",
+    "dialogoProgresso": "Derrote os corsários da Frota Negra e retorne ao Almirante Voss.",
+    "dialogoEntrega": "Ilha Livre abriu seus portos para nossa expedição final!"
+  },
+  {
+    "id": "quest_main_12_fortaleza_maritima",
+    "category": "main",
+    "act": 2,
+    "difficulty": "muito_dificil",
+    "recommendedLevel": 17,
+    "recommendedParty": "2-4",
+    "targetMapId": "fortaleza_maritima",
+    "nome": "Ato II: Assalto à Fortaleza Marítima",
+    "npcId": "almirante_voss",
+    "prerequisiteQuestId": "quest_main_11_ilha_livre",
+    "prereqQuestId": "quest_main_11_ilha_livre",
+    "descricao": "Conquiste o Segundo Selo Celeste na Fortaleza Marítima das Marés, encerrando o Ato II.",
+    "objetivos": [
+      { "id": "kill_fortaleza_mar", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Comandante da Fortaleza Marítima", "required": 2 }
+    ],
+    "recompensas": { "xp": 1800, "gold": 950, "reputation": { "valenmar": 60 }, "title": "Soberano das Marés" },
+    "dialogoOferta": "O Segundo Selo está trancado na Fortaleza Marítima das Marés. Reúna aliados se puder — esta batalha define o rumo do Ato III!",
+    "dialogoProgresso": "Avance pela Fortaleza Marítima e reivindique o Segundo Selo Celeste.",
+    "dialogoEntrega": "Dois Selos reunidos! Agora só resta a escalada mais perigosa de todas: os Picos de Vael-Korr!"
+  },
+  {
+    "id": "quest_main_13_bastilha_ventos",
+    "category": "main",
+    "act": 3,
+    "difficulty": "muito_dificil",
+    "recommendedLevel": 18,
+    "recommendedParty": "2-4",
+    "targetMapId": "bastilha_dos_ventos",
+    "nome": "Ato III: Escalada aos Picos de Vael-Korr",
+    "npcId": "comandante_serena",
+    "prerequisiteQuestId": "quest_main_12_fortaleza_maritima",
+    "prereqQuestId": "quest_main_12_fortaleza_maritima",
+    "descricao": "Atravesse o Passo Nevado e as Pontes Suspensas até a Bastilha dos Ventos, o último refúgio antes das nuvens.",
+    "objetivos": [
+      { "id": "kill_vael_patrulha", "tipo": "kill", "enemyId": "caranguejo_recife", "label": "Sentinelas Glaciais", "required": 8 }
+    ],
+    "recompensas": { "xp": 2100, "gold": 1150, "reputation": { "vael_korr": 60 } },
+    "dialogoOferta": "Bem-vindo ao Ato III. Os ventos de Vael-Korr congelam aço e os inimigos lá em cima são implacáveis. Rompa o cerco e alcance a Bastilha dos Ventos!",
+    "dialogoProgresso": "Enfrente as sentinelas glaciais no caminho para a Bastilha dos Ventos.",
+    "dialogoEntrega": "Os guardiões de Vael-Korr abriram os portões da Bastilha. Acima de nós está apenas o Observatório Celeste."
+  },
+  {
+    "id": "quest_main_14_observatorio_celeste",
+    "category": "main",
+    "act": 3,
+    "difficulty": "quase_impossivel",
+    "recommendedLevel": 19,
+    "recommendedParty": "2-4",
+    "targetMapId": "observatorio_celeste",
+    "nome": "Ato III: O Observatório Celeste",
+    "npcId": "cartografo_tomas",
+    "prerequisiteQuestId": "quest_main_13_bastilha_ventos",
+    "prereqQuestId": "quest_main_13_bastilha_ventos",
+    "descricao": "Atravessando a Ponte das Nuvens ou a Caverna da Aurora (atalho secreto), ative o Observatório Celeste sob tempestade total (QUASE IMPOSSÍVEL).",
+    "objetivos": [
+      { "id": "kill_obs_boss", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Guardião do Observatório", "required": 2 }
+    ],
+    "recompensas": { "xp": 2600, "gold": 1500, "reputation": { "vael_korr": 80 }, "title": "Vigia das Estrelas" },
+    "dialogoOferta": "ALERTA MÁXIMO: O Observatório Celeste é classificado como QUASE IMPOSSÍVEL! Chefes entram em fúria abaixo de 50% de HP e disparam ondas telegrafadas mortais. Recomenda-se grupo de 2 a 4 heróis!",
+    "dialogoProgresso": "Concentre-se nos desvios e curas em grupo para vencer o Observatório Celeste.",
+    "dialogoEntrega": "A cúpula de cristal girou! O caminho para o Santuário das Nuvens e o destino do Céu de Yggdrasil está aberto!"
+  },
+  {
+    "id": "quest_main_15_santuario_nuvens",
+    "category": "main",
+    "act": 3,
+    "difficulty": "quase_impossivel",
+    "recommendedLevel": 20,
+    "recommendedParty": "2-4",
+    "targetMapId": "santuario_das_nuvens",
+    "nome": "Ato III: Sob o Céu de Yggdrasil (Clímax)",
+    "npcId": "almirante_voss",
+    "prerequisiteQuestId": "quest_main_14_observatorio_celeste",
+    "prereqQuestId": "quest_main_14_observatorio_celeste",
+    "descricao": "Derrote o Arconte da Tempestade no Santuário das Nuvens (Nív. 20 · Quase Impossível) e decida o destino do firmamento dos Cinco Reinos.",
+    "objetivos": [
+      { "id": "kill_arconte_final", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Arconte da Tempestade no Cume", "required": 3 }
+    ],
+    "choices": [
+      {
+        "id": "restaurar_ceu_claro",
+        "label": "Restaurar o Céu Claro dos Deuses (+100 Rep. Todos os Reinos · Título Lendário)",
+        "descricao": "Sela a tempestade primordial e devolve a luz dourada aos seis reinos.",
+        "bonusReputation": { "valenmar": 100, "khar_yggdras": 100, "aethel_sylva": 100, "sol_drakkar": 100, "vael_korr": 100 },
+        "bonusXp": 1000,
+        "title": "Guardião do Céu Claro"
+      },
+      {
+        "id": "dominar_coroa_tempestade",
+        "label": "Canalizar a Coroa da Tempestade (+2500 Ouro · Título Lendário)",
+        "descricao": "Converte a energia da tormenta em poder arcano para as guildas livres.",
+        "bonusGold": 2500,
+        "bonusReputation": { "vael_korr": 120 },
+        "title": "Soberano da Tempestade"
+      }
+    ],
+    "recompensas": {
+      "xp": 4000,
+      "gold": 2500,
+      "reputation": { "vael_korr": 100 },
+      "title": "Lenda de Yggdrasil"
+    },
+    "dialogoOferta": "Este é o clímax da Crônica! No Santuário das Nuvens espera o desafio QUASE IMPOSSÍVEL supremo. Volte vitorioso e decida o futuro do Céu de Yggdrasil!",
+    "dialogoProgresso": "O Santuário das Nuvens aguarda no topo de Vael-Korr. Prepare poções, buffs e aliados!",
+    "dialogoEntrega": "Os seis reinos erguem os olhos para o firmamento em sua honra! Qual será sua escolha final no Santuário das Nuvens?"
   },
   {
     "id": "quest_sucata_dorn",
+    "category": "side",
+    "difficulty": "facil",
+    "recommendedLevel": 2,
+    "recommendedParty": "1",
+    "targetMapId": "cabo_dos_naufragios",
     "nome": "Ferro dos Naufrágios",
     "npcId": "ferreiro_dorn",
+    "prerequisiteQuestId": null,
     "prereqQuestId": null,
     "repeatable": false,
     "descricao": "Derrote Piratas do Cabo e Contrabandistas no Cabo dos Naufrágios para recuperar 3 unidades de Minério e Sucata Naval para Mestre Dorn na Forja.",
@@ -86,33 +414,27 @@
       "reputation": { "valenmar": 12, "khar_yggdras": 5 },
       "classLevel3Gear": false
     },
-    "dialogoOferta": "Os saqueadores do Cabo pilharam um carregamento de cravos de aço e minério de Khar-Yggdras! Traga-me 3 peças de Minério e Sucata Naval dos piratas e contrabandistas lá fora que eu te pago em ouro vivo!",
-    "dialogoProgresso": "Ainda preciso de 3 peças de Minério e Sucata Naval. Os Piratas do Cabo e Contrabandistas carregam esse metal no Cabo dos Naufrágios.",
-    "dialogoEntrega": "Aí sim! Aço de primeira qualidade! Já vou jogar isso na fornalha. Pegue seu pagamento e minha recomendação entre os ferreiros de Khar-Yggdras!"
+    "dialogoOferta": "Os saqueadores do Cabo pilharam um carregamento de cravos de aço e minério de Khar-Yggdras! Traga-me 3 peças de Minério e Sucata Naval que eu te pago em ouro vivo!",
+    "dialogoProgresso": "Ainda preciso de 3 peças de Minério e Sucata Naval dos Piratas e Contrabandistas no Cabo dos Naufrágios.",
+    "dialogoEntrega": "Aço de primeira qualidade! Pegue seu pagamento e minha recomendação entre os ferreiros de Khar-Yggdras!"
   },
   {
     "id": "quest_contrato_cabo",
+    "category": "side",
+    "difficulty": "facil",
+    "recommendedLevel": 2,
+    "recommendedParty": "1",
+    "targetMapId": "cabo_dos_naufragios",
     "nome": "Contrato da Guilda: Patrulha do Cabo",
     "npcId": "comandante_serena",
     "boardNpcId": "quadro_contratos",
+    "prerequisiteQuestId": null,
     "prereqQuestId": null,
     "repeatable": true,
     "descricao": "Contrato repetível da Guilda: derrote 2 Piratas do Cabo e 2 Caranguejos de Recife no Cabo dos Naufrágios e entregue na Guilda dos Aventureiros.",
     "objetivos": [
-      {
-        "id": "bounty_pirata",
-        "tipo": "kill",
-        "enemyId": "pirata_cabo",
-        "label": "Pirata do Cabo",
-        "required": 2
-      },
-      {
-        "id": "bounty_caranguejo",
-        "tipo": "kill",
-        "enemyId": "caranguejo_recife",
-        "label": "Caranguejo de Recife",
-        "required": 2
-      }
+      { "id": "bounty_pirata", "tipo": "kill", "enemyId": "pirata_cabo", "label": "Pirata do Cabo", "required": 2 },
+      { "id": "bounty_caranguejo", "tipo": "kill", "enemyId": "caranguejo_recife", "label": "Caranguejo de Recife", "required": 2 }
     ],
     "recompensas": {
       "xp": 95,
@@ -120,8 +442,62 @@
       "reputation": { "valenmar": 8 },
       "classLevel3Gear": false
     },
-    "dialogoOferta": "Contrato aberto pela Guilda: patrulhe o Cabo dos Naufrágios, abata 2 Piratas do Cabo e 2 Caranguejos de Recife e retorne para receber a bolsa de ouro. Pode repetir quantas vezes desejar!",
-    "dialogoProgresso": "Contrato em andamento: conclua a caça de 2 Piratas do Cabo e 2 Caranguejos de Recife no Cabo dos Naufrágios e volte ao Salão da Guilda.",
-    "dialogoEntrega": "Missão cumprida com louvor! Aqui está o pagamento da Guilda — e saiba que há sempre novos contratos no mural quando quiser caçar novamente."
+    "dialogoOferta": "Contrato aberto pela Guilda: patrulhe o Cabo dos Naufrágios, abata 2 Piratas do Cabo e 2 Caranguejos de Recife e retorne para receber a bolsa de ouro!",
+    "dialogoProgresso": "Conclua a caça de 2 Piratas do Cabo e 2 Caranguejos de Recife no Cabo dos Naufrágios.",
+    "dialogoEntrega": "Missão cumprida com louvor! Há sempre novos contratos no mural quando quiser caçar novamente."
+  },
+  {
+    "id": "quest_side_bardo_cronicas",
+    "category": "side",
+    "difficulty": "moderado",
+    "recommendedLevel": 4,
+    "recommendedParty": "1",
+    "targetMapId": "cabo_dos_naufragios",
+    "nome": "Balada das Seis Estradas",
+    "npcId": "bardo_elias",
+    "prerequisiteQuestId": null,
+    "prereqQuestId": null,
+    "repeatable": false,
+    "descricao": "Elias, o Bardo Errante da Taberna, busca inspiração épica: derrote 1 Capitão do Naufrágio e 3 Caranguejos de Recife para imortalizar seu feito em verso.",
+    "objetivos": [
+      { "id": "bardo_capitao", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Capitão do Naufrágio", "required": 1 },
+      { "id": "bardo_caranguejo", "tipo": "kill", "enemyId": "caranguejo_recife", "label": "Caranguejo de Recife", "required": 3 }
+    ],
+    "recompensas": {
+      "xp": 210,
+      "gold": 130,
+      "reputation": { "valenmar": 15 },
+      "title": "Musa dos Bardos"
+    },
+    "dialogoOferta": "Ah, um herói com brilho nos olhos! Preciso de um feito real no Cabo dos Naufrágios para minha nova balada dos Seis Reinos. Aceita o palco?",
+    "dialogoProgresso": "Derrote o Capitão do Naufrágio e 3 Caranguejos de Recife e volte à Taberna para ouvir sua canção!",
+    "dialogoEntrega": "Magnífico! Seu nome já ecoa em verso pela Taberna Âncora Dourada!"
+  },
+  {
+    "id": "quest_side_desafio_supremo",
+    "category": "side",
+    "difficulty": "quase_impossivel",
+    "recommendedLevel": 18,
+    "recommendedParty": "2-4",
+    "targetMapId": "santuario_das_nuvens",
+    "nome": "Desafio Secreto: Caçador de Colossos",
+    "npcId": "comandante_serena",
+    "boardNpcId": "quadro_contratos",
+    "prerequisiteQuestId": "quest_cais_piratas",
+    "prereqQuestId": "quest_cais_piratas",
+    "repeatable": false,
+    "descricao": "Desafio opcional QUASE IMPOSSÍVEL da Guilda: derrote 5 chefes poderosos sem recuar para conquistar o título raro Caçador de Colossos e uma fortuna em ouro.",
+    "objetivos": [
+      { "id": "kill_colossos", "tipo": "kill", "enemyId": "capitao_naufragio", "label": "Chefes / Capitães Derrotados", "required": 5 }
+    ],
+    "recompensas": {
+      "xp": 1800,
+      "gold": 1200,
+      "reputation": { "valenmar": 50, "vael_korr": 50 },
+      "title": "Caçador de Colossos"
+    },
+    "dialogoOferta": "Apenas os mais ousados assinam este pergaminho negro: derrote 5 chefes em combate aberto e conquiste o título lendário Caçador de Colossos!",
+    "dialogoProgresso": "O desafio Caçador de Colossos segue em aberto. Vença 5 chefes e retorne ao Salão da Guilda.",
+    "dialogoEntrega": "Inacreditável! Você venceu o desafio Quase Impossível da Guilda — o título Caçador de Colossos é seu para sempre!"
   }
 ]

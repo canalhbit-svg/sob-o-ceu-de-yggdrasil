@@ -297,7 +297,7 @@ export class GameRenderer {
     return this.lastView;
   }
 
-  render({ map, players, npcs, localPlayer, questsList, itemsById, nearNpcId, enemies, projectiles, turrets, zones, myId, sky, devMode, dt, now }) {
+  render({ map, players, npcs, localPlayer, questsList, itemsById, worldAtlas, nearNpcId, enemies, projectiles, turrets, zones, myId, sky, devMode, dt, now }) {
     const ctx = this.ctx;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -353,7 +353,7 @@ export class GameRenderer {
     this.drawLivingMapOverlays(map, sky, now);
 
     // 4. Portals, zones, Y-sorted world entities (NPCs, turrets, enemies + death fall, players), projectiles, VFX
-    this.drawPortals(map, now);
+    this.drawPortals(map, localPlayer, worldAtlas, now);
     this.drawZones(zones, now);
     this.drawDepthSortedEntities({ map, players, npcs, localPlayer, questsList, itemsById, nearNpcId, enemies, turrets, myId, dt, now });
     this.vfx.drawProjectiles(ctx, map.id, projectiles, now);
@@ -743,9 +743,18 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  drawPortals(map, now) {
+  drawPortals(map, localPlayer, worldAtlas, now) {
     const ctx = this.ctx;
     const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+    const atlasLocs = (worldAtlas && worldAtlas.locais) || [];
+    const atlasById = Object.fromEntries(atlasLocs.map((l) => [l.id, l]));
+    const DIFF_META = {
+      facil: { label: 'Fácil', color: '#4ade80' },
+      moderado: { label: 'Moderado', color: '#38bdf8' },
+      dificil: { label: 'Difícil', color: '#facc15' },
+      muito_dificil: { label: 'Muito Difícil', color: '#f97316' },
+      quase_impossivel: { label: 'Quase Impossível', color: '#ef4444' }
+    };
 
     for (const portal of map.portals || []) {
       const cx = portal.x + portal.w / 2;
@@ -753,7 +762,6 @@ export class GameRenderer {
       const color = portal.color || '#38bdf8';
 
       if (portal.type === 'door') {
-        // Warm inviting doormat/doorway highlight for enterable buildings
         const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, 44 + pulse * 10);
         g.addColorStop(0, 'rgba(243, 213, 141, 0.52)');
         g.addColorStop(0.6, 'rgba(243, 213, 141, 0.16)');
@@ -800,23 +808,80 @@ export class GameRenderer {
         ctx.restore();
       }
 
-      const text = portal.type === 'door' ? `🚪 ${portal.label || 'Porta'}` : (portal.label || 'Portal');
-      ctx.font = 'bold 12px "Cinzel", Georgia, serif';
-      const tw = ctx.measureText(text).width + 18;
-      const px = Math.max(8, Math.min(map.width - tw - 8, cx - tw / 2));
-      const py = portal.y > 40 ? portal.y - 30 : portal.y + portal.h + 8;
+      const targetLoc = atlasById[portal.targetMapId] || null;
+      const diffKey = portal.targetDifficulty || (targetLoc && targetLoc.dificuldade) || null;
+      const recLv = portal.recommendedLevel || (targetLoc && targetLoc.nivelRecomendado) || null;
+      const routeType = portal.routeType || 'safe';
+      const distPlayer = localPlayer ? Math.hypot(localPlayer.x - cx, localPlayer.y - cy) : Infinity;
 
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeStyle = '#c8a253';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(px, py, tw, 24, 7);
-      ctx.fill();
-      ctx.stroke();
+      // Floating detailed Portal Warning Card when player approaches any non-door exit
+      if (portal.type !== 'door' && distPlayer <= 185 && (diffKey || recLv)) {
+        const dMeta = DIFF_META[diffKey] || DIFF_META.facil;
+        const playerLv = (localPlayer && localPlayer.level) || 1;
+        const isDanger = diffKey === 'quase_impossivel' || (recLv && recLv >= playerLv + 3);
+        const routeLabel =
+          routeType === 'secret'
+            ? 'Rota Secreta'
+            : routeType === 'shortcut'
+              ? 'Atalho Perigoso'
+              : (targetLoc && targetLoc.tipo === 'masmorra')
+                ? 'Masmorra'
+                : 'Estrada';
+        const title = (portal.label || (targetLoc && targetLoc.nome) || 'Portal').replace(/^[←→↑↓]\s*/, '');
+        const sub = `${routeLabel} · Nv.${recLv || 1} · ${dMeta.label}`;
 
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#f3d58d';
-      ctx.fillText(text, px + tw / 2, py + 16);
+        ctx.save();
+        ctx.font = 'bold 12px "Cinzel", Georgia, serif';
+        const w1 = ctx.measureText(title).width;
+        ctx.font = 'bold 10.5px "Inter", sans-serif';
+        const w2 = ctx.measureText(sub).width;
+        const cardW = Math.max(150, Math.max(w1, w2) + 28);
+        const cardH = isDanger ? 56 : 42;
+        const px = Math.max(10, Math.min(map.width - cardW - 10, cx - cardW / 2));
+        const py = portal.y > 70 ? portal.y - cardH - 10 : portal.y + portal.h + 10;
+
+        ctx.fillStyle = 'rgba(11, 15, 26, 0.94)';
+        ctx.strokeStyle = isDanger ? '#ef4444' : dMeta.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px, py, cardW, cardH, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 12px "Cinzel", Georgia, serif';
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillText(title, px + cardW / 2, py + 16);
+
+        ctx.font = 'bold 10.5px "Inter", sans-serif';
+        ctx.fillStyle = dMeta.color;
+        ctx.fillText(sub, px + cardW / 2, py + 32);
+
+        if (isDanger) {
+          ctx.font = '800 10px "Inter", sans-serif';
+          ctx.fillStyle = '#fca5a5';
+          ctx.fillText(`☠ PERIGO ALTO (Recomendado Nv.${recLv || 1}+)`, px + cardW / 2, py + 48);
+        }
+        ctx.restore();
+      } else {
+        const text = portal.type === 'door' ? `🚪 ${portal.label || 'Porta'}` : (portal.label || 'Portal');
+        ctx.font = 'bold 12px "Cinzel", Georgia, serif';
+        const tw = ctx.measureText(text).width + 18;
+        const px = Math.max(8, Math.min(map.width - tw - 8, cx - tw / 2));
+        const py = portal.y > 40 ? portal.y - 30 : portal.y + portal.h + 8;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = '#c8a253';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(px, py, tw, 24, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f3d58d';
+        ctx.fillText(text, px + tw / 2, py + 16);
+      }
     }
   }
 
@@ -1006,7 +1071,9 @@ export class GameRenderer {
     }
 
     const q = localPlayer.quests || { active: {}, completed: [] };
-    const npcQuests = questsList.filter((item) => item.npcId === npc.id || item.boardNpcId === npc.id);
+    const npcQuests = questsList
+      .filter((item) => item.npcId === npc.id || item.boardNpcId === npc.id)
+      .sort((a, b) => (a.category === 'main' ? 0 : 1) - (b.category === 'main' ? 0 : 1));
 
     const isReady = (quest) => {
       const entry = q.active && q.active[quest.id];
@@ -1020,17 +1087,22 @@ export class GameRenderer {
       });
     };
 
+    // ? Gold (Main ready) / ? Cyan (Side ready)
     for (const quest of npcQuests) {
       if (q.active && q.active[quest.id] && isReady(quest)) {
-        return { symbol: '?', color: '#facc15', kind: 'turnin' };
+        const isMain = quest.category === 'main';
+        return { symbol: '?', color: isMain ? '#facc15' : '#38bdf8', kind: 'turnin' };
       }
     }
+    // ! Gold (Main available) / ! Cyan (Side available)
     for (const quest of npcQuests) {
       const completed = !quest.repeatable && (q.completed || []).includes(quest.id);
       const active = Boolean(q.active && q.active[quest.id]);
-      const prereqOk = !quest.prereqQuestId || (q.completed || []).includes(quest.prereqQuestId);
+      const prereq = quest.prerequisiteQuestId || quest.prereqQuestId || null;
+      const prereqOk = !prereq || (q.completed || []).includes(prereq);
       if (!completed && !active && prereqOk) {
-        return { symbol: '!', color: '#fde047', kind: 'available' };
+        const isMain = quest.category === 'main';
+        return { symbol: '!', color: isMain ? '#facc15' : '#38bdf8', kind: 'available' };
       }
     }
     for (const quest of npcQuests) {
@@ -1110,13 +1182,13 @@ export class GameRenderer {
     const ctx = this.ctx;
     const anim = this.updateEntityAnim(`e:${e.id}`, e.x, e.y, e.hp, e.facing, dt, now, map);
     const lower = (e.nome || '').toLowerCase();
-    const isBoss = lower.includes('capitão') || lower.includes('capitao');
+    const isBoss = Boolean(e.isBoss || lower.includes('capitão') || lower.includes('capitao'));
     const animState = anim.moving > 0.08 ? 'walk' : 'idle';
 
-    if (isBoss) {
-      const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-      const aura = ctx.createRadialGradient(e.x, e.y, 8, e.x, e.y, 44 + pulse * 8);
-      aura.addColorStop(0, 'rgba(225, 29, 72, 0.52)');
+    if (isBoss || e.enraged) {
+      const pulse = 0.5 + 0.5 * Math.sin(now / (e.enraged ? 140 : 260));
+      const aura = ctx.createRadialGradient(e.x, e.y, 8, e.x, e.y, (e.enraged ? 54 : 44) + pulse * 10);
+      aura.addColorStop(0, e.enraged ? 'rgba(239, 68, 68, 0.72)' : 'rgba(225, 29, 72, 0.52)');
       aura.addColorStop(1, 'rgba(225, 29, 72, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();

@@ -15,6 +15,7 @@ const state = {
   npcs: [],
   questsList: [],
   itemsById: {},
+  worldAtlas: null,
   nearNpc: null,
   nearDoor: null,
   enemies: [],
@@ -55,7 +56,8 @@ const ui = new UIController({
   onAssignHotbar: (slot, skillId) => socket?.emit('assignHotbar', { slot, skillId }),
   onAllocateStat: (stat) => socket?.emit('allocateStat', { stat }),
   onAcceptQuest: (questId) => socket?.emit('quest:accept', { questId }),
-  onTurnInQuest: (questId) => socket?.emit('quest:turnin', { questId }),
+  onTurnInQuest: (questId, choiceId = null) => socket?.emit('quest:turnin', { questId, choiceId }),
+  onPinQuest: (questId) => socket?.emit('quest:pin', { questId }),
   onShopBuy: (npcId, itemId) => socket?.emit('shop:buy', { npcId, itemId }),
   onShopSell: (npcId, itemIndex) => socket?.emit('shop:sell', { npcId, itemIndex }),
   onToggleShake: () => {
@@ -161,6 +163,7 @@ async function loadGameData() {
     const data = await apiRequest('/api/game-data', { headers: {} });
     state.questsList = data.quests || [];
     state.itemsById = Object.fromEntries((data.items || []).map((i) => [i.id, i]));
+    state.worldAtlas = data.worldAtlas || null;
     ui.setGameData(data);
     if (data.currentSky) state.sky = data.currentSky;
   } catch (err) {
@@ -412,6 +415,7 @@ function loop(now) {
     localPlayer: me,
     questsList: state.questsList,
     itemsById: state.itemsById,
+    worldAtlas: state.worldAtlas,
     nearNpcId: state.nearNpc ? state.nearNpc.id : null,
     enemies: state.enemies,
     projectiles: state.projectiles,

@@ -45,6 +45,7 @@ class WorldEngine {
     this.projectiles = [];
     this.turrets = [];
     this.zones = [];
+    this.pendingTelegraphs = [];
     this.entitySeq = 1;
     this.lastTickAt = Date.now();
 
@@ -64,19 +65,32 @@ class WorldEngine {
       for (const spawn of map.spawns || map.enemySpawns || []) {
         const def = this.enemiesById[spawn.enemyId];
         if (!def) continue;
+        const difficulty = def.difficulty || map.dificuldade || 'facil';
+        const profile = this.combatSystem.getDifficultyProfile(difficulty);
+        const isBoss = Boolean(def.isBoss || /capit[aã]o|chefe|colosso|arconte|lorde|guardi[aã]o/i.test(def.nome || ''));
+        const scaledHp = def.difficulty ? def.hp : Math.round(def.hp * profile.hpMult);
+        const scaledDmg = def.difficulty ? def.dano : Math.round(def.dano * profile.dmgMult);
+        const enemyDef = typeof def.def === 'number' ? def.def : profile.defBonus;
+
         this.enemies.push({
           id: this.nextId(def.id),
           templateId: def.id,
           mapId: map.id,
           nome: def.nome,
+          difficulty,
+          isBoss,
+          def: enemyDef,
+          titleReward: def.titleReward || null,
+          enraged: false,
+          nextTelegraphAt: 0,
           x: spawn.x,
           y: spawn.y,
           homeX: spawn.x,
           homeY: spawn.y,
           facing: Math.PI,
-          hp: def.hp,
-          maxHp: def.hp,
-          dano: def.dano,
+          hp: scaledHp,
+          maxHp: scaledHp,
+          dano: scaledDmg,
           velocidade: def.velocidade,
           alcance: def.alcance || 44,
           agro: def.agro || 215,
@@ -286,6 +300,10 @@ class WorldEngine {
         }
       }
 
+      if (enemy.titleReward && this.questSystem && this.questSystem.grantTitle(player, enemy.titleReward)) {
+        droppedNames.push(`Título "${enemy.titleReward}"`);
+      }
+
       if (sock) {
         const dropText = droppedNames.length
           ? ` e obteve: ${droppedNames.join(', ')}!`
@@ -323,15 +341,40 @@ class WorldEngine {
     const critChance = attacker && attacker.stats ? attacker.stats.critChance : 0.1;
     const isCrit = Boolean(options.guaranteedCrit) || Math.random() < critChance;
     const curseMult = this.getEnemyCurseMultiplier(enemy, now);
+    const defenseFactor = this.combatSystem.computeEnemyDefenseFactor(enemy);
     const finalDamage = Math.max(
       1,
-      Math.round(rawDamage * (isCrit ? this.combatSystem.CRIT_MULTIPLIER : 1) * curseMult)
+      Math.round(rawDamage * (isCrit ? this.combatSystem.CRIT_MULTIPLIER : 1) * curseMult * defenseFactor)
     );
 
     enemy.hp = Math.max(0, enemy.hp - finalDamage);
     if (attacker) {
       attacker.lastCombatAt = now;
       enemy.contributors.set(attacker.socketId, now);
+    }
+
+    // Phase 2 Enrage trigger (< 50% HP for Muito Difícil / Quase Impossível or bosses)
+    const profile = this.combatSystem.getDifficultyProfile(enemy.difficulty);
+    if (
+      enemy.hp > 0 &&
+      !enemy.enraged &&
+      profile.enrageAtPct > 0 &&
+      (enemy.isBoss || enemy.difficulty === 'muito_dificil' || enemy.difficulty === 'quase_impossivel') &&
+      enemy.hp <= enemy.maxHp * profile.enrageAtPct
+    ) {
+      enemy.enraged = true;
+      this.emitFloatingText(enemy.mapId, enemy.x, enemy.y - 46, '⚡ FÚRIA! ⚡', '#ef4444', 'crit');
+      this.emitVfx(enemy.mapId, {
+        type: 'ring',
+        x: round1(enemy.x),
+        y: round1(enemy.y),
+        radius: 95,
+        color: '#ef4444'
+      });
+      this.io.to(this.mapsManager.getRoomName(enemy.mapId)).emit('chat', {
+        system: true,
+        text: `☠ ${enemy.nome} entrou em FÚRIA (Fase 2)! Velocidade aumentada e ataques em área telegrafados ativados!`
+      });
     }
 
     this.emitFloatingText(
@@ -369,6 +412,7 @@ class WorldEngine {
 
     if (enemy.hp <= 0) {
       enemy.alive = false;
+      enemy.enraged = false;
       enemy.respawnAt = now + enemy.respawnMs;
       enemy.stunnedUntil = 0;
       enemy.rootedUntil = 0;
@@ -648,6 +692,8 @@ class WorldEngine {
       if (!enemy.alive) {
         if (now >= enemy.respawnAt) {
           enemy.alive = true;
+          enemy.enraged = false;
+          enemy.nextTelegraphAt = 0;
           enemy.hp = enemy.maxHp;
           enemy.x = enemy.homeX;
           enemy.y = enemy.homeY;
@@ -658,6 +704,9 @@ class WorldEngine {
 
       if (now < enemy.stunnedUntil) continue;
       const rooted = now < enemy.rootedUntil;
+      const profile = this.combatSystem.getDifficultyProfile(enemy.difficulty);
+      const effSpeed = Math.round(enemy.velocidade * (enemy.enraged ? profile.enrageSpeedMult : 1));
+      const effDamage = Math.round(enemy.dano * (enemy.enraged ? profile.enrageDmgMult : 1));
 
       let target = null;
       let bestDist = Infinity;
@@ -678,15 +727,49 @@ class WorldEngine {
         const dist = Math.hypot(dx, dy) || 1;
         enemy.facing = Math.atan2(dy, dx);
 
+        // Telegraphed AoE danger zone for Muito Difícil / Quase Impossível / Enraged Bosses
+        const canTelegraph =
+          (profile.telegraphEnabled || (enemy.isBoss && enemy.enraged)) &&
+          profile.telegraphCooldownMs > 0 &&
+          now >= (enemy.nextTelegraphAt || 0) &&
+          dist <= 220;
+
+        if (canTelegraph) {
+          const delayMs = profile.telegraphDelayMs || 1200;
+          const radius = (profile.telegraphRadius || 88) + (enemy.enraged ? 14 : 0);
+          const cd = enemy.enraged ? Math.round(profile.telegraphCooldownMs * 0.72) : profile.telegraphCooldownMs;
+          enemy.nextTelegraphAt = now + cd;
+          const tx = round1(target.x);
+          const ty = round1(target.y);
+          this.pendingTelegraphs.push({
+            enemyId: enemy.id,
+            enemyName: enemy.nome,
+            mapId: enemy.mapId,
+            x: tx,
+            y: ty,
+            radius,
+            damage: Math.round(effDamage * 1.65),
+            detonateAt: now + delayMs
+          });
+          this.emitVfx(enemy.mapId, {
+            type: 'telegraph',
+            x: tx,
+            y: ty,
+            radius,
+            delayMs,
+            color: '#ef4444'
+          });
+        }
+
         if (!rooted && dist > enemy.alcance - 6) {
-          const step = Math.min(dist - (enemy.alcance - 10), enemy.velocidade * dt);
+          const step = Math.min(dist - (enemy.alcance - 10), effSpeed * dt);
           this.mapsManager.moveEntity(enemy, (dx / dist) * step, (dy / dist) * step, ENEMY_RADIUS);
         }
 
         if (dist <= enemy.alcance && now - enemy.lastAttackAt >= enemy.recargaMs) {
           enemy.lastAttackAt = now;
           enemy.swingUntil = now + 220;
-          this.damagePlayer(target, enemy, enemy.dano, now);
+          this.damagePlayer(target, enemy, effDamage, now);
         }
       } else if (!rooted) {
         if (distHome > 54) {
@@ -715,6 +798,31 @@ class WorldEngine {
       }
     }
 
+    // 5B. Resolve pending telegraphed AoE impacts (players outside radius dodge cleanly!)
+    for (let i = this.pendingTelegraphs.length - 1; i >= 0; i -= 1) {
+      const tg = this.pendingTelegraphs[i];
+      if (now < tg.detonateAt) continue;
+      this.pendingTelegraphs.splice(i, 1);
+
+      const caster = this.enemies.find((e) => e.id === tg.enemyId);
+      if (!caster || !caster.alive || caster.mapId !== tg.mapId) continue;
+
+      this.emitVfx(tg.mapId, {
+        type: 'explosion',
+        x: tg.x,
+        y: tg.y,
+        radius: tg.radius,
+        color: '#ef4444'
+      });
+
+      for (const p of this.activePlayers.values()) {
+        if (p.dead || p.mapId !== tg.mapId) continue;
+        if (Math.hypot(p.x - tg.x, p.y - tg.y) <= tg.radius + PLAYER_RADIUS * 0.7) {
+          this.damagePlayer(p, caster, tg.damage, now);
+        }
+      }
+    }
+
     // 6. Broadcast room-scoped state per map
     const sky = this.getCurrentSky();
     for (const map of this.mapsManager.getAllMaps()) {
@@ -735,6 +843,9 @@ class WorldEngine {
             facing: round1(e.facing),
             hp: e.hp,
             maxHp: e.maxHp,
+            difficulty: e.difficulty || 'facil',
+            isBoss: Boolean(e.isBoss),
+            enraged: Boolean(e.enraged),
             cor: e.cor,
             corDetalhe: e.corDetalhe,
             alive: e.alive,

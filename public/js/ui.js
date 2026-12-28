@@ -57,6 +57,14 @@ const STARTER_WEAPON_PREVIEW = {
   artifice: 'besta'
 };
 
+const DIFFICULTY_META = {
+  facil: { label: 'Fácil', color: '#4ade80', icon: '●' },
+  moderado: { label: 'Moderado', color: '#38bdf8', icon: '◆' },
+  dificil: { label: 'Difícil', color: '#facc15', icon: '▲' },
+  muito_dificil: { label: 'Muito Difícil', color: '#f97316', icon: '★' },
+  quase_impossivel: { label: 'Quase Impossível', color: '#ef4444', icon: '☠' }
+};
+
 const HUE_KEYS = Object.keys(HUE_PRESETS);
 
 const FACE_FALLBACK_ICONS = {
@@ -254,9 +262,15 @@ export class UIController {
       sheet: document.getElementById('panel-sheet'),
       npc: document.getElementById('panel-npc'),
       shop: document.getElementById('panel-shop'),
+      journal: document.getElementById('panel-journal'),
       atlas: document.getElementById('panel-atlas'),
       menu: document.getElementById('panel-menu')
     };
+    this.journalMode = 'main';
+    this.journalTabMain = document.getElementById('journal-tab-main');
+    this.journalTabSide = document.getElementById('journal-tab-side');
+    this.journalSummary = document.getElementById('journal-summary');
+    this.journalList = document.getElementById('journal-list');
     this.btnMenuShake = document.getElementById('btn-menu-shake');
     this.qtToggle = document.getElementById('qt-toggle');
     this.worldAtlas = null;
@@ -410,8 +424,18 @@ export class UIController {
     document.getElementById('btn-open-inv').addEventListener('click', () => this.togglePanel('inventory'));
     document.getElementById('btn-open-skills').addEventListener('click', () => this.togglePanel('skills'));
     document.getElementById('btn-open-sheet').addEventListener('click', () => this.togglePanel('sheet'));
+    document.getElementById('btn-open-journal')?.addEventListener('click', () => this.togglePanel('journal'));
     document.getElementById('btn-open-atlas')?.addEventListener('click', () => this.togglePanel('atlas'));
     document.getElementById('btn-open-menu')?.addEventListener('click', () => this.togglePanel('menu'));
+
+    this.journalTabMain?.addEventListener('click', () => {
+      this.journalMode = 'main';
+      if (this.lastPlayer) this.renderJournalPanel(this.lastPlayer);
+    });
+    this.journalTabSide?.addEventListener('click', () => {
+      this.journalMode = 'side';
+      if (this.lastPlayer) this.renderJournalPanel(this.lastPlayer);
+    });
 
     const syncShakeLabels = (on) => {
       const txt = `Tremor de Câmera: ${on ? 'Ligado' : 'Desligado'}`;
@@ -1328,7 +1352,109 @@ export class UIController {
     if (this.activePanel === 'inventory') this.renderInventoryPanel(this.lastPlayer);
     else if (this.activePanel === 'skills') this.renderSkillsPanel(this.lastPlayer);
     else if (this.activePanel === 'sheet') this.renderSheetPanel(this.lastPlayer);
+    else if (this.activePanel === 'journal') this.renderJournalPanel(this.lastPlayer);
     else if (this.activePanel === 'shop') this.renderShopPanel();
+  }
+
+  diffBadgeHtml(difficulty) {
+    const meta = DIFFICULTY_META[difficulty] || DIFFICULTY_META.facil;
+    return `<span class="diff-badge diff-${difficulty || 'facil'}" style="border-color:${meta.color};color:${meta.color}">${meta.icon} ${meta.label}</span>`;
+  }
+
+  renderJournalPanel(player) {
+    if (!this.journalList || !player) return;
+    const qState = player.quests || { active: {}, completed: [], choices: {}, titles: [], pinnedQuestId: null };
+    const activeMap = qState.active || {};
+    const completedSet = new Set(qState.completed || []);
+    const atlasById = Object.fromEntries(((this.worldAtlas && this.worldAtlas.locais) || []).map((l) => [l.id, l]));
+
+    const mainQuests = this.questsList.filter((q) => (q.category || 'side') === 'main');
+    const sideQuests = this.questsList.filter((q) => (q.category || 'side') !== 'main');
+    const mainDone = mainQuests.filter((q) => completedSet.has(q.id)).length;
+    const sideDone = sideQuests.filter((q) => completedSet.has(q.id)).length;
+
+    if (this.journalSummary) {
+      const titleTag = qState.activeTitle ? ` · Título: "${qState.activeTitle}"` : '';
+      this.journalSummary.textContent = `Campanha: ${mainDone}/${mainQuests.length} · Side Quests: ${sideDone}/${sideQuests.length}${titleTag}`;
+    }
+
+    this.journalTabMain?.classList.toggle('active', this.journalMode === 'main');
+    this.journalTabSide?.classList.toggle('active', this.journalMode === 'side');
+
+    const list = this.journalMode === 'main' ? mainQuests : sideQuests;
+    this.journalList.innerHTML = '';
+
+    if (list.length === 0) {
+      this.journalList.innerHTML = '<div class="panel-note">Nenhuma missão registrada nesta categoria.</div>';
+      return;
+    }
+
+    for (const quest of list) {
+      const isActive = Boolean(activeMap[quest.id]);
+      const isCompleted = completedSet.has(quest.id);
+      const prereq = quest.prerequisiteQuestId || quest.prereqQuestId || null;
+      const isLocked = !isActive && !isCompleted && Boolean(prereq && !completedSet.has(prereq));
+      const isPinned = qState.pinnedQuestId === quest.id;
+      const targetLoc = quest.targetMapId ? atlasById[quest.targetMapId] : null;
+      const entry = activeMap[quest.id] || {};
+
+      const statusBadge = isActive
+        ? '<span class="j-status active">Em Andamento</span>'
+        : isCompleted
+          ? '<span class="j-status done">✓ Concluída</span>'
+          : isLocked
+            ? '<span class="j-status locked">🔒 Bloqueada</span>'
+            : '<span class="j-status avail">Disponível</span>';
+
+      const objsHtml = (quest.objetivos || [])
+        .map((obj) => {
+          const cur = isCompleted
+            ? obj.required
+            : obj.tipo === 'item'
+              ? Math.min(obj.required, (player.inventory || []).filter((id) => id === obj.itemId).length)
+              : Math.min(obj.required, (entry.progress && entry.progress[obj.id]) || 0);
+          return `<li class="${cur >= obj.required ? 'done' : ''}">${cur >= obj.required ? '✓' : '•'} ${obj.label}: ${cur}/${obj.required}</li>`;
+        })
+        .join('');
+
+      const rew = quest.recompensas || {};
+      const rewParts = [];
+      if (rew.xp) rewParts.push(`${rew.xp} XP`);
+      if (rew.gold) rewParts.push(`${rew.gold} Ouro`);
+      if (rew.title) rewParts.push(`Título "${rew.title}"`);
+      if (rew.classLevel3Gear) rewParts.push('Equipamento Nív.3');
+
+      const card = document.createElement('div');
+      card.className = `journal-card${isActive ? ' active' : ''}${isCompleted ? ' completed' : ''}${isLocked ? ' locked' : ''}`;
+      card.innerHTML = `
+        <div class="journal-card-head">
+          <div>
+            <strong>${quest.nome}</strong>
+            <div class="journal-meta">
+              ${this.diffBadgeHtml(quest.difficulty)}
+              <span>Nv.${quest.recommendedLevel || 1}</span>
+              <span>Grupo: ${quest.recommendedParty || '1'}</span>
+              ${targetLoc ? `<span>📍 ${targetLoc.nome}</span>` : ''}
+            </div>
+          </div>
+          ${statusBadge}
+        </div>
+        <p class="journal-desc">${quest.descricao}</p>
+        <ul class="npc-quest-objs">${objsHtml}</ul>
+        <div class="journal-footer">
+          <span class="npc-quest-rewards">Recompensas: ${rewParts.join(' · ') || '—'}</span>
+          ${isActive ? `<button type="button" class="ghost-btn j-pin-btn" data-pin-quest="${quest.id}">${isPinned ? '📌 Fixada no HUD' : '📌 Fixar no HUD'}</button>` : ''}
+        </div>
+      `;
+
+      const pinBtn = card.querySelector('[data-pin-quest]');
+      if (pinBtn) {
+        pinBtn.addEventListener('click', () => {
+          if (this.cb.onPinQuest) this.cb.onPinQuest(quest.id);
+        });
+      }
+      this.journalList.appendChild(card);
+    }
   }
 
   renderAtlasPanel() {
@@ -1376,9 +1502,8 @@ export class UIController {
         : 'Selecione um Reino abaixo ou clique em qualquer ponto do mapa para inspecionar rotas entre as 54 regiões de Yggdrasil.';
     }
 
-    // Render SVG World Map with connections & 54 location nodes
+    // Render SVG World Map with route styles (safe / shortcut / secret), crossroads & difficulty colors
     if (this.atlasMapSvg) {
-      const realmColor = Object.fromEntries(reinos.map((r) => [r.id, r.cor || '#38bdf8']));
       const drawnEdges = new Set();
       let linesHtml = '';
       for (const loc of locais) {
@@ -1388,8 +1513,19 @@ export class UIController {
           const key = [loc.id, other.id].sort().join('|');
           if (drawnEdges.has(key)) continue;
           drawnEdges.add(key);
+          const rType = (loc.routeTypes && loc.routeTypes[targetId]) || (other.routeTypes && other.routeTypes[loc.id]) || 'safe';
           const bothActive = loc.status === 'ativo' && other.status === 'ativo';
-          linesHtml += `<line x1="${loc.x}" y1="${loc.y}" x2="${other.x}" y2="${other.y}" stroke="${bothActive ? '#38bdf8' : '#475569'}" stroke-width="${bothActive ? 0.65 : 0.35}" stroke-dasharray="${bothActive ? '' : '1.2 1.2'}" opacity="${bothActive ? 0.95 : 0.55}" />`;
+          const stroke =
+            rType === 'secret'
+              ? '#e879f9'
+              : rType === 'shortcut'
+                ? '#f97316'
+                : bothActive
+                  ? '#38bdf8'
+                  : '#64748b';
+          const dash = rType === 'secret' ? '0.9 0.9' : rType === 'shortcut' ? '1.8 1.0' : bothActive ? '' : '1.2 1.2';
+          const width = rType === 'safe' && bothActive ? 0.72 : rType !== 'safe' ? 0.55 : 0.36;
+          linesHtml += `<line x1="${loc.x}" y1="${loc.y}" x2="${other.x}" y2="${other.y}" stroke="${stroke}" stroke-width="${width}" stroke-dasharray="${dash}" opacity="${bothActive || rType !== 'safe' ? 0.92 : 0.55}" />`;
         }
       }
 
@@ -1398,12 +1534,14 @@ export class UIController {
         const inFilter = this.activeAtlasRealmId === 'all' || loc.reinoId === this.activeAtlasRealmId;
         const isActive = loc.status === 'ativo';
         const isHere = this.lastPlayer && (this.lastPlayer.mapId === loc.id || (loc.id === 'porto_valenmar' && /valenmar|taberna|forja|emporio|guilda|capitania/.test(this.lastPlayer.mapId || '')));
-        const col = isActive ? '#38bdf8' : (realmColor[loc.reinoId] || '#94a3b8');
-        const r = isHere ? 2.1 : isActive ? 1.7 : 1.05;
+        const diffMeta = DIFFICULTY_META[loc.dificuldade] || DIFFICULTY_META.facil;
+        const col = diffMeta.color;
+        const r = isHere ? 2.2 : loc.isCrossroads ? 1.75 : isActive ? 1.65 : 1.15;
         nodesHtml += `<g opacity="${inFilter ? 1 : 0.25}">
-          ${isHere ? `<circle cx="${loc.x}" cy="${loc.y}" r="3.4" fill="none" stroke="#fde047" stroke-width="0.45" />` : ''}
-          <circle cx="${loc.x}" cy="${loc.y}" r="${r}" fill="${isActive ? '#fde047' : col}" stroke="#0b1120" stroke-width="0.35"><title>${loc.nome} (${loc.reino} · Nv.${loc.nivelRecomendado})</title></circle>
-          ${isActive ? `<text x="${loc.x}" y="${loc.y - 2.6}" text-anchor="middle" font-size="2.5" font-weight="700" fill="#fef3c7">${loc.nome}</text>` : ''}
+          ${loc.isCrossroads ? `<rect x="${loc.x - 2.1}" y="${loc.y - 2.1}" width="4.2" height="4.2" transform="rotate(45 ${loc.x} ${loc.y})" fill="none" stroke="#facc15" stroke-width="0.32" opacity="0.85" />` : ''}
+          ${isHere ? `<circle cx="${loc.x}" cy="${loc.y}" r="3.6" fill="none" stroke="#ffffff" stroke-width="0.5" />` : ''}
+          <circle cx="${loc.x}" cy="${loc.y}" r="${r}" fill="${col}" stroke="#0b1120" stroke-width="0.38"><title>${loc.nome} (${loc.reino} · Nv.${loc.nivelRecomendado} · ${diffMeta.label}${loc.isCrossroads ? ' · Encruzilhada' : ''})</title></circle>
+          ${isActive || loc.isCrossroads ? `<text x="${loc.x}" y="${loc.y - 2.8}" text-anchor="middle" font-size="${isActive ? 2.4 : 1.85}" font-weight="700" fill="${isActive ? '#fef3c7' : '#cbd5e1'}">${loc.nome}</text>` : ''}
         </g>`;
       }
 
@@ -1419,13 +1557,19 @@ export class UIController {
     for (const loc of filtered) {
       const card = document.createElement('div');
       card.className = `atlas-loc-card ${loc.status}`;
-      const connNames = (loc.conexoes || []).map((id) => (byId[id] ? byId[id].nome : id)).join(' · ');
+      const connNames = (loc.conexoes || [])
+        .map((id) => {
+          const rType = loc.routeTypes && loc.routeTypes[id];
+          const tag = rType === 'secret' ? ' [Secreta]' : rType === 'shortcut' ? ' [Atalho]' : '';
+          return `${byId[id] ? byId[id].nome : id}${tag}`;
+        })
+        .join(' · ');
       card.innerHTML = `
         <div class="atlas-loc-head">
-          <strong>${loc.nome}</strong>
+          <strong>${loc.isCrossroads ? '❖ ' : ''}${loc.nome}</strong>
           <span class="atlas-status-pill ${loc.status}">${loc.status === 'ativo' ? 'Ativo' : 'Em breve'}</span>
         </div>
-        <div class="atlas-loc-meta">${loc.reino} · ${loc.tipo} · Nv. ${loc.nivelRecomendado}</div>
+        <div class="atlas-loc-meta">${this.diffBadgeHtml(loc.dificuldade)} · Nv.${loc.nivelRecomendado} · ${loc.tipo}</div>
         <div class="atlas-loc-desc">${loc.descricao || ''}</div>
         ${connNames ? `<div class="atlas-loc-meta" style="margin-top:4px;color:#94a3b8">Rotas: ${connNames}</div>` : ''}
       `;
@@ -1481,7 +1625,8 @@ export class UIController {
       return;
     }
 
-    const quest = this.questsById[activeIds[0]];
+    const pinnedId = q.pinnedQuestId && q.active[q.pinnedQuestId] ? q.pinnedQuestId : activeIds[0];
+    const quest = this.questsById[pinnedId];
     if (!quest) {
       this.questTracker.classList.add('hidden');
       return;
@@ -1489,7 +1634,8 @@ export class UIController {
 
     const entry = q.active[quest.id] || {};
     this.questTracker.classList.remove('hidden');
-    this.qtTitle.textContent = quest.nome;
+    const prefix = quest.category === 'main' ? '★ ' : '◆ ';
+    this.qtTitle.textContent = `${prefix}${quest.nome}`;
     this.qtObjectives.innerHTML = '';
 
     let allDone = true;
@@ -1570,7 +1716,9 @@ export class UIController {
         })
         .join('');
 
+      const catTag = quest.category === 'main' ? '<span class="q-cat main">★ Principal</span>' : '<span class="q-cat side">◆ Side Quest</span>';
       this.npcQuestBox.innerHTML = `
+        <div class="npc-quest-badges">${catTag} ${this.diffBadgeHtml(quest.difficulty)} <span class="q-lv">Nv.${quest.recommendedLevel || 1} · Grupo ${quest.recommendedParty || '1'}</span></div>
         <h3>${quest.nome}</h3>
         <p>${quest.dialogo || quest.descricao}</p>
         <ul class="npc-quest-objs">${objsHtml}</ul>
@@ -1585,12 +1733,27 @@ export class UIController {
         btn.addEventListener('click', () => this.cb.onAcceptQuest(quest.id));
         this.npcDialogActions.appendChild(btn);
       } else if (quest.status === 'turnin') {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'primary-btn';
-        btn.textContent = 'Entregar Missão';
-        btn.addEventListener('click', () => this.cb.onTurnInQuest(quest.id));
-        this.npcDialogActions.appendChild(btn);
+        if (Array.isArray(quest.choices) && quest.choices.length > 0) {
+          const choicesWrap = document.createElement('div');
+          choicesWrap.className = 'quest-choices-wrap';
+          choicesWrap.innerHTML = '<div class="quest-choices-title">⚖ Escolha sua Decisão:</div>';
+          for (const ch of quest.choices) {
+            const cBtn = document.createElement('button');
+            cBtn.type = 'button';
+            cBtn.className = 'choice-decision-btn';
+            cBtn.innerHTML = `<strong>${ch.label}</strong><small>${ch.descricao || ''}</small>`;
+            cBtn.addEventListener('click', () => this.cb.onTurnInQuest(quest.id, ch.id));
+            choicesWrap.appendChild(cBtn);
+          }
+          this.npcQuestBox.appendChild(choicesWrap);
+        } else {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'primary-btn';
+          btn.textContent = 'Entregar Missão';
+          btn.addEventListener('click', () => this.cb.onTurnInQuest(quest.id, null));
+          this.npcDialogActions.appendChild(btn);
+        }
       }
     } else {
       this.npcQuestBox.classList.add('hidden');

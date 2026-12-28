@@ -95,6 +95,11 @@ export class InputController {
         this.onTogglePanel?.('atlas');
         return;
       }
+      if (e.code === 'KeyJ') {
+        e.preventDefault();
+        this.onTogglePanel?.('journal');
+        return;
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();
