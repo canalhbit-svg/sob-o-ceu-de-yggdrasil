@@ -242,7 +242,7 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
     });
   }
 
-  function performBasicAttack(world, socket, player, now) {
+  function performBasicAttack(world, socket, player, now, aimAngleOverride = null) {
     if (player.dead || player.downed) return;
     const map = world.mapsManager.getMap(player.mapId);
     if (map && map.safeZone) {
@@ -250,6 +250,12 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
       return;
     }
     if (now < (player.nextBasicAttackAt || 0)) return;
+
+    const hasExplicitAim = typeof aimAngleOverride === 'number' && Number.isFinite(aimAngleOverride);
+    if (hasExplicitAim) {
+      player.facing = aimAngleOverride;
+      player.aimAngle = aimAngleOverride;
+    }
 
     const cls = classesById[player.classId];
     const weapon = player.equipment && player.equipment.arma ? itemsById[player.equipment.arma] : null;
@@ -267,13 +273,15 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
 
     const cooldown = Math.max(220, Math.round(baseCooldown * (1 - (player.stats.cooldownReduction || 0) * 0.4)));
     player.nextBasicAttackAt = now + cooldown;
-    player.swingUntil = now + 200;
+    player.swingUntil = now + 260;
+    player.actionKind = 'attack';
 
     const mods = getPlayerCombatModifiers(player, now);
     const damage = Math.max(4, Math.round(player.stats.atk * mods.damageMult));
     const range = (weapon && weapon.alcance) || (cls && cls.alcanceAtaque) || 58;
 
     if (!isRanged) {
+      player.aimAngle = player.facing;
       world.emitVfx(player.mapId, {
         type: 'slash',
         x: Math.round(player.x),
@@ -287,8 +295,9 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
       return;
     }
 
-    const aimAngle = findAimAngle(world, player, range);
+    const aimAngle = hasExplicitAim ? aimAngleOverride : findAimAngle(world, player, range);
     player.facing = aimAngle;
+    player.aimAngle = aimAngle;
     const visualType = resolveProjectileVisualType(player, weapon, null);
     const projKind = visualType === 'arrow'
       ? 'arrow'
@@ -301,10 +310,10 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
     world.spawnProjectile({
       ownerId: player.socketId,
       mapId: player.mapId,
-      x: player.x + Math.cos(aimAngle) * 16,
-      y: player.y + Math.sin(aimAngle) * 16,
+      x: player.x + Math.cos(aimAngle) * 24,
+      y: player.y - 10 + Math.sin(aimAngle) * 18,
       angle: aimAngle,
-      speed: visualType === 'arrow' ? 500 : visualType === 'runic_bolt' ? 480 : 435,
+      speed: visualType === 'arrow' ? 520 : visualType === 'runic_bolt' ? 490 : 445,
       range,
       radius: 6,
       damage,
@@ -348,10 +357,16 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
     return { ok: true, skill };
   }
 
-  function useHotbarSkill(world, socket, player, slotIndex, now) {
+  function useHotbarSkill(world, socket, player, slotIndex, now, aimAngleOverride = null) {
     if (player.dead || player.downed) {
       socket.emit('errorMsg', 'Você está caído e não pode usar habilidades.');
       return false;
+    }
+
+    const hasExplicitAim = typeof aimAngleOverride === 'number' && Number.isFinite(aimAngleOverride);
+    if (hasExplicitAim) {
+      player.facing = aimAngleOverride;
+      player.aimAngle = aimAngleOverride;
     }
 
     const slot = Number(slotIndex);
@@ -401,7 +416,9 @@ function createCombatSystem({ itemsById, skillsById, skillsList, classesById }) 
       Math.round(skill.cooldownMs * (1 - (player.stats.cooldownReduction || 0)))
     );
     player.skillCooldowns[skill.id] = now + effectiveCd;
-    player.swingUntil = now + 240;
+    player.swingUntil = now + 280;
+    player.actionKind = (skill.tipo === 'heal' || skill.tipo === 'buff' || skill.tipo === 'aoe' || skill.tipo === 'turret') ? 'cast' : 'attack';
+    if (!hasExplicitAim) player.aimAngle = player.facing;
 
     const effAttrs = player.stats.effectiveAttributes || player.attributes;
     const scaleAttr = skill.atributoEscala || 'FOR';

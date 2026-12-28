@@ -1013,9 +1013,11 @@ export class GameRenderer {
     const mainItem = p.equipment?.arma && itemsById ? itemsById[p.equipment.arma] : null;
     const offItem = p.equipment?.secundaria && itemsById ? itemsById[p.equipment.secundaria] : null;
     const isAttacking = p.swingMs > 0;
-    const animState = p.downed ? 'idle' : isAttacking ? 'attack' : anim.moving > 0.08 ? 'walk' : 'idle';
-    const attackProgress = isAttacking ? Math.max(0, Math.min(1, 1 - p.swingMs / 260)) : 0;
+    const actionState = p.actionKind === 'cast' ? 'cast' : 'attack';
+    const animState = p.downed ? 'idle' : isAttacking ? actionState : anim.moving > 0.08 ? 'walk' : 'idle';
+    const attackProgress = isAttacking ? Math.max(0, Math.min(1, 1 - p.swingMs / 280)) : 0;
     const isPartyAlly = Boolean(localPlayer && localPlayer.partyId && p.id !== myId && p.partyId === localPlayer.partyId);
+    const activeAimAngle = isAttacking && typeof p.aimAngle === 'number' ? p.aimAngle : p.facing;
 
     // Soft turquoise ring under party teammates' feet
     if (isPartyAlly && !p.dead) {
@@ -1029,16 +1031,16 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Flip towards attack direction during attack
+    // Flip cleanly toward aimAngle during attack/cast, or movement direction when walking
     let flipX = anim.flipX;
-    if (isAttacking && typeof p.facing === 'number' && Math.abs(Math.cos(p.facing)) > 0.15) {
-      flipX = Math.cos(p.facing) < 0;
+    if (isAttacking && typeof activeAimAngle === 'number' && Math.abs(Math.cos(activeAimAngle)) > 0.12) {
+      flipX = Math.cos(activeAimAngle) < 0;
     }
 
     const baseHeight = 72;
     const spriteH = baseHeight * getRaceScale(p.raceId);
 
-    drawSprite25DCharacter(ctx, p, p.x, p.y, p.facing, {
+    drawSprite25DCharacter(ctx, p, p.x, p.y, activeAimAngle, {
       state: animState,
       time: now,
       walkPhase: anim.walkPhase,
@@ -1048,8 +1050,10 @@ export class GameRenderer {
     }, {
       baseHeight,
       flipX,
+      aimAngle: activeAimAngle,
       isSelf: p.id === myId,
       buffed: Boolean(p.buffed),
+      weaponId: p.equipment?.arma || null,
       weaponType: mainItem?.weaponType || null,
       offhandType: offItem?.weaponType || null
     });

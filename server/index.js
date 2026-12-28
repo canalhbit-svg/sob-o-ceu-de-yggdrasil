@@ -274,6 +274,8 @@ function serializePlayer(p, now = Date.now()) {
     x: round1(p.x),
     y: round1(p.y),
     facing: round1(p.facing),
+    aimAngle: round1(typeof p.aimAngle === 'number' ? p.aimAngle : p.facing),
+    actionKind: p.actionKind || 'attack',
     dead: Boolean(p.dead),
     downed: Boolean(p.downed),
     downedMs: p.downed ? Math.max(0, (p.downedUntil || 0) - now) : 0,
@@ -613,17 +615,23 @@ io.on('connection', (socket) => {
     };
   });
 
-  socket.on('attack', () => {
+  socket.on('attack', (payload) => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
-    combatSystem.performBasicAttack(world, socket, player, Date.now());
+    const aimAngle = payload && typeof payload.aimAngle === 'number' && Number.isFinite(payload.aimAngle)
+      ? payload.aimAngle
+      : null;
+    combatSystem.performBasicAttack(world, socket, player, Date.now(), aimAngle);
   });
 
   socket.on('useSkill', (payload) => {
     const player = activePlayers.get(socket.id);
     if (!player) return;
     const slot = typeof payload === 'number' ? payload : payload && payload.slot;
-    combatSystem.useHotbarSkill(world, socket, player, slot, Date.now());
+    const aimAngle = payload && typeof payload === 'object' && typeof payload.aimAngle === 'number' && Number.isFinite(payload.aimAngle)
+      ? payload.aimAngle
+      : null;
+    combatSystem.useHotbarSkill(world, socket, player, slot, Date.now(), aimAngle);
   });
 
   socket.on('assignHotbar', (payload) => {

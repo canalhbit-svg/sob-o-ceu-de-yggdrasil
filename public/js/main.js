@@ -34,7 +34,11 @@ const state = {
     startY: 0,
     dragRect: null,
     lastCopied: false
-  }
+  },
+  localInput: { up: false, down: false, left: false, right: false },
+  localPred: { x: 0, y: 0, vx: 0, vy: 0, facing: Math.PI / 2, mapId: null, initialized: false },
+  cursorWorld: { x: 0, y: 0, lastMovedAt: 0 },
+  smoothEntities: new Map()
 };
 
 const renderer = new GameRenderer(document.getElementById('game-canvas'));
@@ -75,10 +79,38 @@ const ui = new UIController({
   isShakeEnabled: () => renderer.isShakeEnabled()
 });
 
+function computeCurrentAimAngle() {
+  const me = getLocalPlayer();
+  if (!me) return 0;
+  const now = performance.now();
+  // On PC, aim toward mouse cursor if moved within the last 6s; on mobile/keyboard-only, aim along facing
+  if (state.cursorWorld.lastMovedAt > 0 && now - state.cursorWorld.lastMovedAt < 6000) {
+    const px = state.localPred.initialized ? state.localPred.x : me.x;
+    const py = state.localPred.initialized ? state.localPred.y : me.y;
+    const dx = state.cursorWorld.x - px;
+    const dy = state.cursorWorld.y - (py - 20);
+    if (Math.hypot(dx, dy) > 12) {
+      return Math.atan2(dy, dx);
+    }
+  }
+  return state.localPred.initialized ? state.localPred.facing : (me.facing || 0);
+}
+
 const input = new InputController({
-  onInputChange: (dirs) => socket?.emit('input', dirs),
-  onAttack: () => socket?.emit('attack'),
-  onUseSkill: (slot) => socket?.emit('useSkill', { slot }),
+  onInputChange: (dirs) => {
+    state.localInput = { ...dirs };
+    socket?.emit('input', dirs);
+  },
+  onAttack: () => {
+    const aimAngle = computeCurrentAimAngle();
+    if (state.localPred.initialized) state.localPred.facing = aimAngle;
+    socket?.emit('attack', { aimAngle });
+  },
+  onUseSkill: (slot) => {
+    const aimAngle = computeCurrentAimAngle();
+    if (state.localPred.initialized) state.localPred.facing = aimAngle;
+    socket?.emit('useSkill', { slot, aimAngle });
+  },
   onInteract: () => {
     if (state.nearDownedAlly) {
       socket?.emit('party:reviveStart', { targetSocketId: state.nearDownedAlly.id });
@@ -105,8 +137,14 @@ function toggleDevMode() {
 
 const gameCanvas = document.getElementById('game-canvas');
 gameCanvas.addEventListener('pointermove', (e) => {
-  if (!state.devMode.enabled || !state.map) return;
+  if (!state.map) return;
   const pt = renderer.screenToWorld(e.clientX, e.clientY);
+  if (e.pointerType !== 'touch') {
+    state.cursorWorld.x = pt.x;
+    state.cursorWorld.y = pt.y;
+    state.cursorWorld.lastMovedAt = performance.now();
+  }
+  if (!state.devMode.enabled) return;
   state.devMode.cursorX = Math.max(0, Math.min(state.map.width, pt.x));
   state.devMode.cursorY = Math.max(0, Math.min(state.map.height, pt.y));
   if (state.devMode.dragging) {
@@ -294,6 +332,8 @@ function connectToWorld(characterId) {
     state.projectiles = [];
     state.turrets = [];
     state.zones = [];
+    state.localPred.initialized = false;
+    state.smoothEntities.clear();
     if (sky) state.sky = sky;
 
     ui.setScreen('game');
@@ -319,6 +359,8 @@ function connectToWorld(characterId) {
     state.projectiles = [];
     state.turrets = [];
     state.zones = [];
+    state.localPred.initialized = false;
+    state.smoothEntities.clear();
     if (sky) state.sky = sky;
 
     syncHud();
@@ -465,24 +507,143 @@ function updateNearbyNpc() {
   }
 }
 
+function clientPointWalkable(map, x, y, r = 15) {
+  if (!map) return true;
+  if (x < r || y < r || x > map.width - r || y > map.height - r) return false;
+  for (const col of map.colliders || []) {
+    const nx = Math.max(col.x, Math.min(x, col.x + col.w));
+    const ny = Math.max(col.y, Math.min(y, col.y + col.h));
+    const dx = x - nx;
+    const dy = y - ny;
+    if (dx * dx + dy * dy < (r * 0.85) * (r * 0.85)) return false;
+  }
+  return true;
+}
+
+function buildSmoothedEntities(dt) {
+  const me = getLocalPlayer();
+  const map = state.map;
+
+  // 1. Local 60 FPS prediction with ~60ms accel/decel & gentle server reconciliation
+  if (me && map) {
+    const pred = state.localPred;
+    if (!pred.initialized || pred.mapId !== map.id || Math.hypot(me.x - pred.x, me.y - pred.y) > 140) {
+      pred.x = me.x;
+      pred.y = me.y;
+      pred.vx = 0;
+      pred.vy = 0;
+      pred.facing = me.facing || Math.PI / 2;
+      pred.mapId = map.id;
+      pred.initialized = true;
+    } else if (!me.dead && !me.downed) {
+      let ix = 0;
+      let iy = 0;
+      if (state.localInput.left) ix -= 1;
+      if (state.localInput.right) ix += 1;
+      if (state.localInput.up) iy -= 1;
+      if (state.localInput.down) iy += 1;
+      const len = Math.hypot(ix, iy);
+      const speed = (me.stats && me.stats.speed) || 168;
+      const targetVx = len > 0 ? (ix / len) * speed : 0;
+      const targetVy = len > 0 ? (iy / len) * speed : 0;
+
+      // Crisp ~60ms acceleration / deceleration curve
+      const accelFactor = 1 - Math.exp(-dt / 0.06);
+      pred.vx += (targetVx - pred.vx) * accelFactor;
+      pred.vy += (targetVy - pred.vy) * accelFactor;
+      if (Math.hypot(pred.vx, pred.vy) < 1.5 && len === 0) {
+        pred.vx = 0;
+        pred.vy = 0;
+      }
+
+      if (pred.vx !== 0 && clientPointWalkable(map, pred.x + pred.vx * dt, pred.y)) {
+        pred.x += pred.vx * dt;
+      }
+      if (pred.vy !== 0 && clientPointWalkable(map, pred.x, pred.y + pred.vy * dt)) {
+        pred.y += pred.vy * dt;
+      }
+      if (len > 0) {
+        pred.facing = Math.atan2(iy, ix);
+      }
+
+      // Smooth reconciliation toward authoritative server position (zero snap jitter!)
+      const reconAlpha = 1 - Math.exp(-dt / 0.095);
+      pred.x += (me.x - pred.x) * reconAlpha;
+      pred.y += (me.y - pred.y) * reconAlpha;
+    } else {
+      pred.vx = 0;
+      pred.vy = 0;
+      pred.x += (me.x - pred.x) * Math.min(1, dt * 12);
+      pred.y += (me.y - pred.y) * Math.min(1, dt * 12);
+    }
+  }
+
+  // 2. Smooth 60 FPS interpolation (~120ms lerp) for remote players & enemies
+  const lerpAlpha = 1 - Math.exp(-dt / 0.12);
+  const activeKeys = new Set();
+
+  const smoothPlayers = (state.players || []).map((p) => {
+    if (p.id === state.myId && state.localPred.initialized) {
+      return {
+        ...p,
+        x: state.localPred.x,
+        y: state.localPred.y,
+        facing: p.swingMs > 0 ? (p.aimAngle ?? p.facing) : state.localPred.facing
+      };
+    }
+    const key = `p:${p.id}`;
+    activeKeys.add(key);
+    let rec = state.smoothEntities.get(key);
+    if (!rec || Math.hypot(p.x - rec.x, p.y - rec.y) > 180) {
+      rec = { x: p.x, y: p.y };
+      state.smoothEntities.set(key, rec);
+    } else {
+      rec.x += (p.x - rec.x) * lerpAlpha;
+      rec.y += (p.y - rec.y) * lerpAlpha;
+    }
+    return { ...p, x: rec.x, y: rec.y };
+  });
+
+  const smoothEnemies = (state.enemies || []).map((e) => {
+    const key = `e:${e.id}`;
+    activeKeys.add(key);
+    let rec = state.smoothEntities.get(key);
+    if (!rec || !e.alive || Math.hypot(e.x - rec.x, e.y - rec.y) > 180) {
+      rec = { x: e.x, y: e.y };
+      state.smoothEntities.set(key, rec);
+    } else {
+      rec.x += (e.x - rec.x) * lerpAlpha;
+      rec.y += (e.y - rec.y) * lerpAlpha;
+    }
+    return { ...e, x: rec.x, y: rec.y };
+  });
+
+  for (const key of state.smoothEntities.keys()) {
+    if (!activeKeys.has(key)) state.smoothEntities.delete(key);
+  }
+
+  const smoothMe = smoothPlayers.find((p) => p.id === state.myId) || me;
+  return { smoothPlayers, smoothEnemies, smoothMe };
+}
+
 function loop(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
 
   updateNearbyNpc();
-  const me = getLocalPlayer();
+  const { smoothPlayers, smoothEnemies, smoothMe } = buildSmoothedEntities(dt);
 
   renderer.render({
     map: state.map,
-    players: state.players,
+    players: smoothPlayers,
     npcs: state.npcs,
-    localPlayer: me,
+    localPlayer: smoothMe,
     questsList: state.questsList,
     itemsById: state.itemsById,
     worldAtlas: state.worldAtlas,
     party: state.party,
     nearNpcId: state.nearNpc ? state.nearNpc.id : null,
-    enemies: state.enemies,
+    enemies: smoothEnemies,
     projectiles: state.projectiles,
     turrets: state.turrets,
     zones: state.zones,

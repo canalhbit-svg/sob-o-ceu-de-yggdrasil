@@ -1,8 +1,5 @@
-// ================= 2.5D HAND-PAINTED SPRITE ENGINE (WITH PROCEDURAL FALLBACK FOR NPCs/ENEMIES) =================
-// Renders hand-painted PNG class sprites from /assets/sprites/classes/<classId>.png with
-// smooth high-quality scaling, trimmed bottom-center foot anchoring, Cult of the Lamb / Tree of Savior
-// procedural animations (idle breathing, walk hop & tilt, attack lunge & slash, hit flash),
-// cached subtle hue palettes, ground aura rings, and species scaling.
+// ================= 2.5D HAND-PAINTED SPRITE ENGINE (4x4 SPRITESHEETS + ARTICULATED WEAPONS) =================
+import { drawArticulatedWeapon } from './weaponAnimator.js';
 
 export const HUE_PRESETS = {
   original: { id: 'original', label: 'Original', swatch: '#cbd5e1', filter: 'none', glaze: null, glazeAlpha: 0 },
@@ -122,7 +119,9 @@ function getUrlSpriteEntryRaw(url, explicitFrames = 0) {
     };
     img.onload = () => {
       entry.loaded = true;
-      entry.frames = buildSpriteFrames(img, explicitFrames);
+      const built = buildSpriteFrames(img, explicitFrames);
+      entry.frames = built.frames;
+      entry.isGrid4x4 = built.isGrid4x4;
       entry.trimmed = entry.frames[0] || null;
       notifySpriteLoaded(url);
     };
@@ -202,6 +201,27 @@ function buildTrimmedRegion(img, srcX, srcY, srcW, srcH) {
 
 function buildSpriteFrames(img, explicitFrames = 0) {
   const isSheetName = /_sheet\.png$/i.test(img.src || '');
+
+  // Support 4x4 grid spritesheets (Row 0: idle, Row 1: walk, Row 2: attack, Row 3: cast/hit)
+  if (isSheetName && Math.abs(img.width - img.height) <= 16 && img.width >= 256) {
+    const cellW = Math.floor(img.width / 4);
+    const cellH = Math.floor(img.height / 4);
+    const frames = [];
+    for (let row = 0; row < 4; row += 1) {
+      for (let col = 0; col < 4; col += 1) {
+        const cell = document.createElement('canvas');
+        cell.width = cellW;
+        cell.height = cellH;
+        const cctx = cell.getContext('2d');
+        cctx.imageSmoothingEnabled = true;
+        cctx.imageSmoothingQuality = 'high';
+        cctx.drawImage(img, col * cellW, row * cellH, cellW, cellH, 0, 0, cellW, cellH);
+        frames.push(cell);
+      }
+    }
+    return { frames, isGrid4x4: true };
+  }
+
   const detectedFrames =
     explicitFrames > 1
       ? explicitFrames
@@ -210,7 +230,7 @@ function buildSpriteFrames(img, explicitFrames = 0) {
         : 1;
 
   if (detectedFrames <= 1) {
-    return [buildTrimmedRegion(img, 0, 0, img.width, img.height)];
+    return { frames: [buildTrimmedRegion(img, 0, 0, img.width, img.height)], isGrid4x4: false };
   }
 
   const frameW = Math.floor(img.width / detectedFrames);
@@ -218,14 +238,34 @@ function buildSpriteFrames(img, explicitFrames = 0) {
   for (let i = 0; i < detectedFrames; i += 1) {
     frames.push(buildTrimmedRegion(img, i * frameW, 0, frameW, img.height));
   }
-  return frames;
+  return { frames, isGrid4x4: false };
 }
 
-function selectActiveFrameIndex(entry, state, now, walkPhase) {
+function selectActiveFrameIndex(entry, state, now, walkPhase, attackProgress = 0, hitFlash = 0) {
+  if (entry.isGrid4x4 && entry.frames && entry.frames.length >= 16) {
+    // Row 0: idle (~6 FPS), Row 1: walk (~10 FPS scaled by walkPhase), Row 2: attack (14 FPS play-once), Row 3: cast/hit
+    if (state === 'cast' || hitFlash > 0.25) {
+      const col = state === 'cast'
+        ? Math.min(3, Math.floor(Math.max(0, Math.min(0.999, attackProgress)) * 4))
+        : Math.min(3, Math.floor((1 - hitFlash) * 4));
+      return 12 + col;
+    }
+    if (state === 'attack') {
+      const col = Math.min(3, Math.floor(Math.max(0, Math.min(0.999, attackProgress)) * 4));
+      return 8 + col;
+    }
+    if (state === 'walk') {
+      const col = Math.floor(Math.abs(walkPhase) * 0.8) % 4;
+      return 4 + col;
+    }
+    const col = Math.floor(now / 166) % 4;
+    return col;
+  }
+
   const count = entry.frames ? entry.frames.length : 1;
   if (count <= 1) return 0;
   if (state === 'walk') return Math.floor(Math.abs(walkPhase) * 0.9) % count;
-  if (state === 'attack') return Math.min(count - 1, Math.floor((now / 70) % count));
+  if (state === 'attack' || state === 'cast') return Math.min(count - 1, Math.floor(Math.max(0, attackProgress) * count));
   return Math.floor(now / 260) % count;
 }
 
@@ -383,6 +423,14 @@ export function getClassSpriteEntry(classId, gender = null, customSpriteUrl = nu
   }
 
   const key = normalizeClassKey(classId);
+
+  // Auto-detect 4x4 spritesheet (<classId>_sheet.png) first when present
+  const sheetUrl = `/assets/sprites/classes/${key}_sheet.png`;
+  const sheetEntry = getUrlSpriteEntry(sheetUrl);
+  if (sheetEntry.loaded && !sheetEntry.failed && sheetEntry.trimmed) {
+    return sheetEntry;
+  }
+
   const baseUrl = `/assets/sprites/classes/${key}.png`;
   const baseEntry = getUrlSpriteEntry(baseUrl);
 
@@ -433,24 +481,30 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
   const finalHeight = baseHeight * raceScale * bodyHeightMult;
 
   const entry = getClassSpriteEntry(classId, gender, customSpriteUrl);
-  const frameIdx = selectActiveFrameIndex(entry, state, now, walkPhase);
+  const isSheet4x4 = Boolean(entry.isGrid4x4);
+  const frameIdx = selectActiveFrameIndex(entry, state, now, walkPhase, anim.attackProgress || 0, hitFlash);
   const spriteCanvas = entry.loaded && !entry.failed && entry.trimmed ? getVariantCanvas(entry, hueShift, frameIdx) : null;
   const phaseOffset = hashPhase(charData?.id || charData?.characterId || charData?.name || classId);
   const deathProgress = Math.max(0, Math.min(1, anim.deathProgress || 0));
 
-  const pose = computeProceduralPose({
-    state,
-    now,
-    walkPhase,
-    attackProgress: anim.attackProgress,
-    hitFlash,
-    deathProgress,
-    flipX,
-    finalHeight,
-    phaseOffset
-  });
+  // If 4x4 spritesheet is active, keep body rock-solid (real frames animate legs/arms);
+  // for single-PNG sprites, apply lively dual-stride procedural bounce & recoil.
+  const pose = isSheet4x4
+    ? { hopY: 0, tiltRad: 0, skewX: 0, scaleX: 1, scaleY: 1, offsetX: hitFlash > 0.02 ? Math.sin(hitFlash * 32) * 3 : 0, offsetY: 0, alpha: deathProgress > 0 ? Math.max(0, 1 - deathProgress) : 1, attackArcAlpha: 0 }
+    : computeProceduralPose({
+        state: state === 'cast' ? 'attack' : state,
+        now,
+        walkPhase,
+        attackProgress: anim.attackProgress,
+        hitFlash,
+        deathProgress,
+        flipX,
+        finalHeight,
+        phaseOffset
+      });
 
   const shadowScale = Math.max(0.68, 1 - (pose.hopY / Math.max(1, finalHeight)) * 1.45) * pose.alpha;
+  const strideShiftX = !isSheet4x4 && state === 'walk' ? Math.sin(walkPhase) * (finalHeight * 0.055) : 0;
   const shadowRx = finalHeight * 0.30 * shadowScale;
   const shadowRy = finalHeight * 0.105 * shadowScale;
 
@@ -458,14 +512,14 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
   destCtx.translate(worldX, worldY);
   destCtx.globalAlpha = pose.alpha;
 
-  // 1. Soft oval ground shadow anchored directly beneath the feet
-  const shGrad = destCtx.createRadialGradient(0, 0, 2, 0, 0, Math.max(2, shadowRx));
+  // 1. Soft oval ground shadow (subtle dual-stride shift when walking on single PNG)
+  const shGrad = destCtx.createRadialGradient(strideShiftX, 0, 2, strideShiftX, 0, Math.max(2, shadowRx));
   shGrad.addColorStop(0, 'rgba(2, 6, 23, 0.54)');
   shGrad.addColorStop(0.65, 'rgba(2, 6, 23, 0.28)');
   shGrad.addColorStop(1, 'rgba(2, 6, 23, 0)');
   destCtx.fillStyle = shGrad;
   destCtx.beginPath();
-  destCtx.ellipse(0, 0, Math.max(1, shadowRx), Math.max(1, shadowRy), 0, 0, Math.PI * 2);
+  destCtx.ellipse(strideShiftX, 0, Math.max(1, shadowRx), Math.max(1, shadowRy), 0, 0, Math.PI * 2);
   destCtx.fill();
 
   // 2. Ground Aura / Foot Ring (custom player auraColor or subtle self/buff highlight)
@@ -534,8 +588,29 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
     }
     destCtx.restore();
 
-    // Luminous directional strike crescent during attack lunge phase
-    if (pose.attackArcAlpha > 0.08) {
+    // Real-time Articulated Weapon Layer (for single-PNG heroes & custom AI sprites; skipped when 4x4 sheet bakes attack)
+    if (!isSheet4x4 && deathProgress <= 0 && !options.hideWeaponLayer) {
+      const aimAngle = typeof options.aimAngle === 'number'
+        ? options.aimAngle
+        : (typeof facing === 'number' ? facing : (flipX ? Math.PI : 0));
+      destCtx.save();
+      destCtx.translate(pose.offsetX, -pose.hopY + pose.offsetY);
+      drawArticulatedWeapon(destCtx, {
+        weaponId: options.weaponId || charData?.equipment?.arma || null,
+        weaponType: options.weaponType || null,
+        classId,
+        aimAngle,
+        state,
+        attackProgress: anim.attackProgress || 0,
+        finalHeight,
+        accentColor: charData?.color || '#38bdf8',
+        now
+      });
+      destCtx.restore();
+    }
+
+    // Luminous directional strike crescent during attack lunge phase (only if weapon layer hidden)
+    if (options.hideWeaponLayer && pose.attackArcAlpha > 0.08) {
       const dirSign = flipX ? -1 : 1;
       const slashColor = charData?.color || '#38bdf8';
       destCtx.save();
