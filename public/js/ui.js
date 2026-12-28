@@ -58,14 +58,79 @@ const STARTER_WEAPON_PREVIEW = {
 };
 
 const HUE_KEYS = Object.keys(HUE_PRESETS);
-const SKIN_PALETTE = ['#f7dec8', '#f1c29b', '#d99b6c', '#9c6239', '#5c3821', '#4d7c4f', '#b91c1c', '#38bdf8', '#94a3b8', '#b45309', '#4d7c0f', '#334155'];
-const HAIR_PALETTE = ['#18181b', '#3b2416', '#92400e', '#eab308', '#dc2626', '#e2e8f0', '#38bdf8', '#7c3aed'];
-const RACE_SKIN_SUGGESTIONS = {
-  humano: '#f1c29b', anao: '#d99b6c', elfo: '#f7dec8', draconico: '#b45309',
-  golias: '#94a3b8', halfling: '#f1c29b', gnomo: '#f7dec8', orc: '#4d7c4f',
-  tiefling: '#b91c1c', aasimar: '#f7dec8', tabaxi: '#d99b6c', genasi: '#38bdf8',
-  tritao: '#38bdf8', firbolg: '#94a3b8', tortle: '#4d7c0f', kenku: '#334155',
-  aarakocra: '#f7dec8', minotauro: '#9c6239', metamorfo: '#94a3b8', forjado_belico: '#94a3b8'
+
+const FACE_FALLBACK_ICONS = {
+  jovem: '🌟',
+  veterano: '⚔️',
+  nobre: '👑',
+  selvagem: '🐺',
+  sereno: '🕊️',
+  misterioso: '🌙'
+};
+
+const STARTER_WEAPON_LABEL = {
+  barbaro: 'Machado Grande',
+  bardo: 'Espada Curta',
+  bruxo: 'Cajado Arcano',
+  clerigo: 'Maça de Ferro',
+  druida: 'Cajado Arcano',
+  feiticeiro: 'Cajado Arcano',
+  guerreiro: 'Espada Curta',
+  ladino: 'Adaga Costeira',
+  mago: 'Cajado Arcano',
+  monge: 'Manoplas do Vento',
+  paladino: 'Espada Curta',
+  patrulheiro: 'Arco Curto',
+  artifice: 'Besta Rúnica'
+};
+
+const FALLBACK_APPEARANCE_OPTIONS = {
+  bodies: [
+    { id: 'masculino', nome: 'Masculino', baseGender: 'm', scaleX: 1.0, scaleY: 1.0 },
+    { id: 'feminino', nome: 'Feminino', baseGender: 'f', scaleX: 0.96, scaleY: 0.98 },
+    { id: 'robusto', nome: 'Robusto', baseGender: 'm', scaleX: 1.12, scaleY: 1.05 },
+    { id: 'esguio', nome: 'Esguio', baseGender: 'f', scaleX: 0.90, scaleY: 1.02 }
+  ],
+  faces: [
+    { id: 'jovem', nome: 'Jovem', thumbnailPattern: '/assets/portraits/presets/jovem_{gender}.png' },
+    { id: 'veterano', nome: 'Veterano', thumbnailPattern: '/assets/portraits/presets/veterano_{gender}.png' },
+    { id: 'nobre', nome: 'Nobre', thumbnailPattern: '/assets/portraits/presets/nobre_{gender}.png' },
+    { id: 'selvagem', nome: 'Selvagem', thumbnailPattern: '/assets/portraits/presets/selvagem_{gender}.png' },
+    { id: 'sereno', nome: 'Sereno', thumbnailPattern: '/assets/portraits/presets/sereno_{gender}.png' },
+    { id: 'misterioso', nome: 'Misterioso', thumbnailPattern: '/assets/portraits/presets/misterioso_{gender}.png' }
+  ],
+  hairStyles: [
+    { id: 'curto', nome: 'Curto' },
+    { id: 'longo', nome: 'Longo' },
+    { id: 'trancado', nome: 'Trançado' },
+    { id: 'arrepiado', nome: 'Arrepiado' },
+    { id: 'capuz', nome: 'Capuz' },
+    { id: 'careca', nome: 'Careca' }
+  ],
+  hairColors: [
+    { id: 'preto', nome: 'Preto', hex: '#18181b' },
+    { id: 'castanho', nome: 'Castanho', hex: '#5c341d' },
+    { id: 'loiro', nome: 'Loiro', hex: '#eab308' },
+    { id: 'ruivo', nome: 'Ruivo', hex: '#c2410c' },
+    { id: 'prateado', nome: 'Prateado', hex: '#cbd5e1' },
+    { id: 'branco', nome: 'Branco', hex: '#f8fafc' },
+    { id: 'azul_meia_noite', nome: 'Azul-Meia-Noite', hex: '#1e3a8a' },
+    { id: 'esmeralda', nome: 'Esmeralda', hex: '#15803d' }
+  ],
+  skinPalettes: {
+    humanoide: {
+      label: 'Tons de Pele',
+      colors: [
+        { nome: 'Marfim', hex: '#f8e2ce' },
+        { nome: 'Pêssego', hex: '#f1c29b' },
+        { nome: 'Bronzeado', hex: '#d99b6c' },
+        { nome: 'Âmbar', hex: '#b47448' },
+        { nome: 'Castanho', hex: '#8a5230' },
+        { nome: 'Ébano', hex: '#53311d' }
+      ]
+    }
+  },
+  racePaletteMap: {}
 };
 
 export class UIController {
@@ -117,18 +182,23 @@ export class UIController {
     this.previewScaleInfo = document.getElementById('preview-scale-info');
     this.raceSearch = document.getElementById('race-search');
     this.raceGrid = document.getElementById('race-grid');
-    this.appHairStyle = document.getElementById('app-hair-style');
+    this.classGrid = document.getElementById('class-grid');
+    this.faceGrid = document.getElementById('face-grid');
+    this.hairStyleGrid = document.getElementById('hair-style-grid');
+    this.skinPaletteLabel = document.getElementById('skin-palette-label');
+    this.creatorDynamicSummary = document.getElementById('creator-dynamic-summary');
     this.bodyButtons = Array.from(document.querySelectorAll('[data-body]'));
-    this.faceButtons = Array.from(document.querySelectorAll('[data-face]'));
     this.btnGenerateAiVisual = document.getElementById('btn-generate-ai-visual');
+    this.btnRegenerateAiVisual = document.getElementById('btn-regenerate-ai-visual');
     this.aiGenStatus = document.getElementById('ai-gen-status');
     this.creatorPortraitCanvas = document.getElementById('creator-portrait-canvas');
     this.creatorPortraitImg = document.getElementById('creator-portrait-img');
+    this.creatorPortraitCaption = document.getElementById('creator-portrait-caption');
     this.creatorStepTabs = Array.from(document.querySelectorAll('[data-creator-tab]'));
     this.creatorPanes = Array.from(document.querySelectorAll('[data-creator-pane]'));
     this.previewCanvas = document.getElementById('creator-preview-canvas');
     this.previewCtx = this.previewCanvas ? this.previewCanvas.getContext('2d') : null;
-    this.rotButtons = Array.from(document.querySelectorAll('.mini-rot-btn'));
+    this.btnFlipPreview = document.getElementById('btn-flip-preview');
     this.animButtons = Array.from(document.querySelectorAll('.mini-anim-btn'));
     this.btnRandomVisual = document.getElementById('btn-random-visual');
     this.previewDir = 'right';
@@ -137,12 +207,16 @@ export class UIController {
     this.lastSlotCharacters = null;
     this.lastMaxSlots = 3;
     this.lastHudPortraitKey = '';
+    this.appearanceOptions = FALLBACK_APPEARANCE_OPTIONS;
     this.appearance = {
       gender: 'm',
+      bodyId: 'masculino',
       bodyType: 'masculino',
+      faceId: 'jovem',
       faceStyle: 'jovem',
       hairStyle: 'curto',
-      hairColor: '#3b2416',
+      hairColor: '#5c341d',
+      skinTone: '#f1c29b',
       skinColor: '#f1c29b',
       hueShift: 'original',
       auraColor: 'none',
@@ -253,14 +327,13 @@ export class UIController {
       this.updateCreatorPreview();
     });
     this.charBg.addEventListener('change', () => this.updateCreatorPreview());
+    this.charName.addEventListener('input', () => this.updateDynamicSummary());
     this.raceSearch?.addEventListener('input', () => this.renderRaceGrid(this.raceSearch.value));
 
-    for (const rBtn of this.rotButtons) {
-      rBtn.addEventListener('click', () => {
-        this.previewDir = rBtn.dataset.rot;
-        for (const b of this.rotButtons) b.classList.toggle('active', b === rBtn);
-      });
-    }
+    this.btnFlipPreview?.addEventListener('click', () => {
+      this.previewDir = this.previewDir === 'left' ? 'right' : 'left';
+      this.btnFlipPreview.classList.toggle('active', this.previewDir === 'left');
+    });
 
     for (const aBtn of this.animButtons) {
       aBtn.addEventListener('click', () => {
@@ -271,32 +344,26 @@ export class UIController {
 
     for (const bBtn of this.bodyButtons) {
       bBtn.addEventListener('click', () => {
-        const bodyType = bBtn.dataset.body || 'masculino';
-        this.appearance.bodyType = bodyType;
-        this.appearance.gender = bodyType === 'feminino' ? 'f' : 'm';
+        const bodyId = bBtn.dataset.body || 'masculino';
+        const bodyCfg = (this.appearanceOptions.bodies || []).find((x) => x.id === bodyId);
+        this.appearance.bodyId = bodyId;
+        this.appearance.bodyType = bodyId;
+        this.appearance.gender = bodyCfg?.baseGender || (bodyId === 'feminino' || bodyId === 'esguio' ? 'f' : 'm');
         for (const b of this.bodyButtons) b.classList.toggle('active', b === bBtn);
         this.clearGeneratedVisualNote();
+        this.renderFaceCards();
         this.drawCreatorPreviewSprite();
         this.updateCreatorPortrait();
+        this.updateDynamicSummary();
       });
     }
 
-    for (const fBtn of this.faceButtons) {
-      fBtn.addEventListener('click', () => {
-        this.appearance.faceStyle = fBtn.dataset.face || 'jovem';
-        for (const b of this.faceButtons) b.classList.toggle('active', b === fBtn);
-        this.clearGeneratedVisualNote();
-      });
-    }
-
-    this.appHairStyle?.addEventListener('change', () => {
-      this.appearance.hairStyle = this.appHairStyle.value;
-      this.clearGeneratedVisualNote();
-    });
-
-    this.btnGenerateAiVisual?.addEventListener('click', () => this.handleGenerateAiVisual());
+    this.btnGenerateAiVisual?.addEventListener('click', () => this.handleGenerateAiVisual(false));
+    this.btnRegenerateAiVisual?.addEventListener('click', () => this.handleGenerateAiVisual(true));
     this.btnRandomVisual?.addEventListener('click', () => this.randomizeVisual());
 
+    this.renderFaceCards();
+    this.renderHairStyles();
     this.renderSwatches();
     this.startPreviewLoop();
 
@@ -475,40 +542,45 @@ export class UIController {
     if (this.appearance.customSpriteUrl || this.appearance.portraitUrl) {
       this.appearance.customSpriteUrl = null;
       this.appearance.portraitUrl = null;
+      this.btnRegenerateAiVisual?.classList.add('hidden');
       if (this.aiGenStatus) {
-        this.aiGenStatus.textContent = 'Atributos visuais alterados — clique em "Gerar Sprite + Retrato Único" para atualizar a pintura IA.';
+        this.aiGenStatus.textContent = 'Aparência alterada — clique em "✨ Gerar Visual Único (IA)" para pintar esta combinação.';
       }
       this.updateCreatorPortrait();
     }
   }
 
-  async handleGenerateAiVisual() {
+  async handleGenerateAiVisual(regenerate = false) {
     if (!this.cb.onGenerateVisual || !this.btnGenerateAiVisual) return;
     this.btnGenerateAiVisual.disabled = true;
+    if (this.btnRegenerateAiVisual) this.btnRegenerateAiVisual.disabled = true;
     const origText = this.btnGenerateAiVisual.textContent;
-    this.btnGenerateAiVisual.textContent = '⏳ Pintando Sprite e Retrato (~5s)...';
+    this.btnGenerateAiVisual.textContent = regenerate ? '⏳ Regerando variação (~5s)...' : '⏳ Pintando Sprite e Retrato (~5s)...';
     if (this.aiGenStatus) {
-      this.aiGenStatus.textContent = 'Gerando visual exclusivo via Cloudflare Workers AI (você também pode criar sem esperar)...';
+      this.aiGenStatus.textContent = 'Gerando visual exclusivo via Cloudflare Workers AI e salvando no Supabase Storage...';
     }
 
     try {
       const res = await this.cb.onGenerateVisual({
         raceId: this.charRace.value || 'humano',
         classId: this.charClass.value || 'guerreiro',
-        bodyType: this.appearance.bodyType || 'masculino',
-        faceStyle: this.appearance.faceStyle || 'jovem',
+        bodyId: this.appearance.bodyId || 'masculino',
+        faceId: this.appearance.faceId || 'jovem',
         hairStyle: this.appearance.hairStyle || 'curto',
-        hairColor: this.appearance.hairColor || '#3b2416',
-        skinTone: this.appearance.skinColor || '#f1c29b'
+        hairColor: this.appearance.hairColor || '#5c341d',
+        skinTone: this.appearance.skinTone || '#f1c29b',
+        regenerate
       });
 
       if (res && res.ok && res.customSpriteUrl) {
         this.appearance.customSpriteUrl = res.customSpriteUrl;
         this.appearance.portraitUrl = res.portraitUrl || null;
+        this.btnRegenerateAiVisual?.classList.remove('hidden');
         if (this.aiGenStatus) {
+          const storageLabel = res.storage === 'supabase' ? 'salvo na nuvem (Supabase)' : 'salvo localmente';
           this.aiGenStatus.textContent = res.cached
             ? '✓ Visual exclusivo carregado do cache com sucesso!'
-            : '✓ Sprite 2.5D transparente e Retrato exclusivo gerados com sucesso!';
+            : `✓ Sprite 2.5D transparente e Retrato exclusivo gerados (${storageLabel})!`;
         }
         this.updateCreatorPortrait();
         this.drawCreatorPreviewSprite();
@@ -523,6 +595,7 @@ export class UIController {
       }
     } finally {
       this.btnGenerateAiVisual.disabled = false;
+      if (this.btnRegenerateAiVisual) this.btnRegenerateAiVisual.disabled = false;
       this.btnGenerateAiVisual.textContent = origText;
     }
   }
@@ -532,54 +605,89 @@ export class UIController {
     if (this.raceSearch) this.raceSearch.value = '';
     this.appearance.customSpriteUrl = null;
     this.appearance.portraitUrl = null;
+    this.btnRegenerateAiVisual?.classList.add('hidden');
     if (this.aiGenStatus) {
-      this.aiGenStatus.textContent = 'Opcional (~5s): pinta um sprite 2.5D e um retrato exclusivos para esta combinação.';
+      this.aiGenStatus.textContent = 'Opcional (~4-6s): pinta um Sprite 2.5D transparente e Retrato sob medida salvos na nuvem.';
     }
     this.setCreatorError('');
     this.creatorSubmit.disabled = false;
-    this.setCreatorTab('especie');
+    this.setCreatorTab('raca');
     this.renderRaceGrid('');
+    this.renderClassGrid();
+    this.renderFaceCards();
+    this.renderHairStyles();
+    this.renderSwatches();
     this.updateCreatorPreview();
+  }
+
+  getActiveSkinPalette(raceId) {
+    const opts = this.appearanceOptions || FALLBACK_APPEARANCE_OPTIONS;
+    const key = (opts.racePaletteMap && opts.racePaletteMap[raceId]) || 'humanoide';
+    const pal = (opts.skinPalettes && opts.skinPalettes[key]) || opts.skinPalettes?.humanoide || FALLBACK_APPEARANCE_OPTIONS.skinPalettes.humanoide;
+    return pal;
   }
 
   randomizeVisual() {
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    const bodyType = pick(['masculino', 'feminino', 'robusto', 'esguio']);
-    const faceStyle = pick(['jovem', 'veterano', 'nobre', 'selvagem']);
-    const hairStyle = pick(['careca', 'curto', 'longo', 'tranca', 'moicano', 'coque', 'capuz']);
+    const opts = this.appearanceOptions || FALLBACK_APPEARANCE_OPTIONS;
+    const bodyObj = pick(opts.bodies || FALLBACK_APPEARANCE_OPTIONS.bodies);
+    const faceObj = pick(opts.faces || FALLBACK_APPEARANCE_OPTIONS.faces);
+    const hairStyleObj = pick(opts.hairStyles || FALLBACK_APPEARANCE_OPTIONS.hairStyles);
+    const hairColorObj = pick(opts.hairColors || FALLBACK_APPEARANCE_OPTIONS.hairColors);
+    const skinPal = this.getActiveSkinPalette(this.charRace.value || 'humano');
+    const skinObj = pick(skinPal.colors);
+
     this.appearance = {
-      gender: bodyType === 'feminino' ? 'f' : 'm',
-      bodyType,
-      faceStyle,
-      hairStyle,
-      hairColor: pick(HAIR_PALETTE),
-      skinColor: pick(SKIN_PALETTE),
+      gender: bodyObj.baseGender || 'm',
+      bodyId: bodyObj.id,
+      bodyType: bodyObj.id,
+      faceId: faceObj.id,
+      faceStyle: faceObj.id,
+      hairStyle: hairStyleObj.id,
+      hairColor: hairColorObj.hex,
+      skinTone: skinObj.hex,
+      skinColor: skinObj.hex,
       hueShift: pick(HUE_KEYS),
       auraColor: pick(AURA_PRESETS).id,
       customSpriteUrl: null,
       portraitUrl: null
     };
-    for (const b of this.bodyButtons) b.classList.toggle('active', b.dataset.body === bodyType);
-    for (const b of this.faceButtons) b.classList.toggle('active', b.dataset.face === faceStyle);
-    if (this.appHairStyle) this.appHairStyle.value = hairStyle;
+    this.btnRegenerateAiVisual?.classList.add('hidden');
+    for (const b of this.bodyButtons) b.classList.toggle('active', b.dataset.body === bodyObj.id);
+    this.renderFaceCards();
+    this.renderHairStyles();
     this.renderSwatches();
     this.updateCreatorPortrait();
+    this.updateDynamicSummary();
     this.drawCreatorPreviewSprite();
   }
 
-  renderPortraitInto(imgEl, canvasEl, charData) {
-    if (!imgEl || !canvasEl) return;
-    const portraitUrl = charData?.appearance?.portraitUrl || null;
+  getPresetFaceUrl(faceId, gender) {
+    const g = gender === 'f' ? 'f' : 'm';
+    const f = (this.appearanceOptions?.faces || []).find((x) => x.id === faceId);
+    if (f && f.thumbnailPattern) {
+      return f.thumbnailPattern.replace('{gender}', g);
+    }
+    return `/assets/portraits/presets/${faceId || 'jovem'}_${g}.png`;
+  }
 
-    if (portraitUrl) {
-      if (imgEl.dataset.loadedUrl !== portraitUrl) {
-        imgEl.dataset.loadedUrl = portraitUrl;
+  renderPortraitInto(imgEl, canvasEl, charData, allowPresetFallback = false) {
+    if (!imgEl || !canvasEl) return;
+    const customUrl = charData?.appearance?.portraitUrl || null;
+    const presetUrl = allowPresetFallback
+      ? this.getPresetFaceUrl(charData?.appearance?.faceId || charData?.appearance?.faceStyle || 'jovem', charData?.appearance?.gender)
+      : null;
+    const targetUrl = customUrl || presetUrl;
+
+    if (targetUrl) {
+      if (imgEl.dataset.loadedUrl !== targetUrl) {
+        imgEl.dataset.loadedUrl = targetUrl;
         imgEl.onerror = () => {
           imgEl.classList.add('hidden');
           canvasEl.classList.remove('hidden');
           this.drawBustFallbackCanvas(canvasEl, charData);
         };
-        imgEl.src = portraitUrl;
+        imgEl.src = targetUrl;
       }
       imgEl.classList.remove('hidden');
       canvasEl.classList.add('hidden');
@@ -598,7 +706,6 @@ export class UIController {
     const w = canvasEl.width;
     const h = canvasEl.height;
     ctx.clearRect(0, 0, w, h);
-    // Zoomed head-and-shoulders framing of the 2.5D sprite
     drawSprite25DCharacter(ctx, charData, w / 2, h * 1.48, 0, { state: 'idle', time: 0 }, {
       baseHeight: h * 1.62,
       flipX: false,
@@ -609,11 +716,15 @@ export class UIController {
   updateCreatorPortrait() {
     const clsId = this.charClass.value || 'guerreiro';
     const raceId = this.charRace.value || 'humano';
-    this.renderPortraitInto(this.creatorPortraitImg, this.creatorPortraitCanvas, {
-      raceId,
-      classId: clsId,
-      appearance: this.appearance
-    });
+    if (this.creatorPortraitCaption) {
+      this.creatorPortraitCaption.textContent = this.appearance.portraitUrl ? 'Retrato IA' : 'Retrato';
+    }
+    this.renderPortraitInto(
+      this.creatorPortraitImg,
+      this.creatorPortraitCanvas,
+      { raceId, classId: clsId, appearance: this.appearance },
+      true
+    );
   }
 
   updateHudPortrait(player, force = false) {
@@ -651,8 +762,14 @@ export class UIController {
     this.questsList = data.quests || [];
     this.questsById = Object.fromEntries(this.questsList.map((q) => [q.id, q]));
     this.worldAtlas = data.worldAtlas || null;
+    if (data.appearanceOptions) {
+      this.appearanceOptions = data.appearanceOptions;
+    }
     preloadClassSprites((data.classes || []).map((c) => c.id));
     this.populateCreatorSelects();
+    this.renderFaceCards();
+    this.renderHairStyles();
+    this.renderSwatches();
   }
 
   redrawSlotPortraits() {
@@ -771,6 +888,7 @@ export class UIController {
     }
 
     this.renderRaceGrid('');
+    this.renderClassGrid();
     this.updateCreatorPreview();
   }
 
@@ -793,19 +911,116 @@ export class UIController {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `race-card-btn${r.id === selectedId ? ' active' : ''}`;
-      btn.innerHTML = `<strong>${r.nome}</strong><small>${r.tracoNome}</small>`;
+      btn.innerHTML = `<strong>${r.nome}</strong><small>${r.origem} · ${r.tracoNome}</small>`;
       btn.addEventListener('click', () => {
         this.charRace.value = r.id;
-        if (RACE_SKIN_SUGGESTIONS[r.id]) {
-          this.appearance.skinColor = RACE_SKIN_SUGGESTIONS[r.id];
-          this.renderSwatches();
+        const pal = this.getActiveSkinPalette(r.id);
+        if (pal && pal.colors && pal.colors.length > 0) {
+          const valid = pal.colors.some((c) => c.hex.toLowerCase() === String(this.appearance.skinTone || '').toLowerCase());
+          if (!valid) {
+            this.appearance.skinTone = pal.colors[0].hex;
+            this.appearance.skinColor = pal.colors[0].hex;
+          }
         }
         this.clearGeneratedVisualNote();
         this.renderRaceGrid(this.raceSearch ? this.raceSearch.value : '');
+        this.renderSwatches();
         this.updateCreatorPreview();
       });
       this.raceGrid.appendChild(btn);
     }
+  }
+
+  renderClassGrid() {
+    if (!this.classGrid || !this.gameData) return;
+    const selectedId = this.charClass.value || (this.gameData.classes[0] && this.gameData.classes[0].id);
+    this.classGrid.innerHTML = '';
+    for (const c of this.gameData.classes) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `class-card-btn${c.id === selectedId ? ' active' : ''}`;
+      btn.innerHTML = `
+        <span class="class-card-icon">${CLASS_ICONS[c.id] || '⚔️'}</span>
+        <div>
+          <strong>${c.nome}</strong>
+          <small>${c.atributoPrincipal} · HP ${c.hpBase}</small>
+        </div>
+      `;
+      btn.addEventListener('click', () => {
+        this.charClass.value = c.id;
+        this.clearGeneratedVisualNote();
+        this.renderClassGrid();
+        this.updateCreatorPreview();
+      });
+      this.classGrid.appendChild(btn);
+    }
+  }
+
+  renderFaceCards() {
+    if (!this.faceGrid) return;
+    const faces = this.appearanceOptions?.faces || FALLBACK_APPEARANCE_OPTIONS.faces;
+    const g = this.appearance.gender === 'f' ? 'f' : 'm';
+    const currentFace = this.appearance.faceId || this.appearance.faceStyle || 'jovem';
+    this.faceGrid.innerHTML = '';
+
+    for (const f of faces) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `face-card-btn${f.id === currentFace ? ' active' : ''}`;
+      const thumbUrl = this.getPresetFaceUrl(f.id, g);
+      const fallbackEmoji = FACE_FALLBACK_ICONS[f.id] || '🧑';
+      btn.innerHTML = `
+        <div class="face-thumb-box">
+          <img src="${thumbUrl}" alt="${f.nome}" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'">
+          <span style="display:none">${fallbackEmoji}</span>
+        </div>
+        <span>${f.nome}</span>
+      `;
+      btn.addEventListener('click', () => {
+        this.appearance.faceId = f.id;
+        this.appearance.faceStyle = f.id;
+        this.clearGeneratedVisualNote();
+        this.renderFaceCards();
+        this.updateCreatorPortrait();
+        this.updateDynamicSummary();
+      });
+      this.faceGrid.appendChild(btn);
+    }
+  }
+
+  renderHairStyles() {
+    if (!this.hairStyleGrid) return;
+    const styles = this.appearanceOptions?.hairStyles || FALLBACK_APPEARANCE_OPTIONS.hairStyles;
+    this.hairStyleGrid.innerHTML = '';
+    for (const hs of styles) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `choice-pill${this.appearance.hairStyle === hs.id ? ' active' : ''}`;
+      btn.textContent = hs.nome;
+      btn.addEventListener('click', () => {
+        this.appearance.hairStyle = hs.id;
+        this.clearGeneratedVisualNote();
+        this.renderHairStyles();
+        this.updateDynamicSummary();
+      });
+      this.hairStyleGrid.appendChild(btn);
+    }
+  }
+
+  updateDynamicSummary() {
+    if (!this.creatorDynamicSummary || !this.gameData) return;
+    const race = this.gameData.races.find((r) => r.id === this.charRace.value) || this.gameData.races[0];
+    const cls = this.gameData.classes.find((c) => c.id === this.charClass.value) || this.gameData.classes[0];
+    const body = (this.appearanceOptions?.bodies || []).find((b) => b.id === this.appearance.bodyId);
+    const face = (this.appearanceOptions?.faces || []).find((f) => f.id === this.appearance.faceId);
+    const heroName = (this.charName && this.charName.value.trim()) || 'Novo Aventureiro';
+    const weaponName = STARTER_WEAPON_LABEL[cls.id] || 'Arma Inicial';
+
+    this.creatorDynamicSummary.innerHTML = `
+      <div class="sum-title">${heroName}</div>
+      <div class="sum-meta">${race.nome} · ${CLASS_ICONS[cls.id] || '⚔️'} ${cls.nome} (${weaponName})</div>
+      <div class="sum-trait"><strong>Traço:</strong> ${race.tracoNome} · <strong>Visual:</strong> ${body?.nome || 'Masculino'} / Rosto ${face?.nome || 'Jovem'}</div>
+    `;
   }
 
   updateCreatorPreview() {
@@ -885,31 +1100,57 @@ export class UIController {
       `;
     }
 
+    this.updateDynamicSummary();
     this.updateCreatorPortrait();
     this.drawCreatorPreviewSprite();
   }
 
   renderSwatches() {
-    const buildColorRow = (elId, colors, prop) => {
-      const el = document.getElementById(elId);
-      if (!el) return;
-      el.innerHTML = '';
-      for (const hex of colors) {
+    const opts = this.appearanceOptions || FALLBACK_APPEARANCE_OPTIONS;
+    const raceId = this.charRace?.value || 'humano';
+    const skinPal = this.getActiveSkinPalette(raceId);
+    if (this.skinPaletteLabel && skinPal?.label) {
+      this.skinPaletteLabel.textContent = skinPal.label;
+    }
+
+    const skinEl = document.getElementById('palette-skin');
+    if (skinEl && skinPal?.colors) {
+      skinEl.innerHTML = '';
+      for (const c of skinPal.colors) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `swatch-btn${this.appearance[prop] === hex ? ' active' : ''}`;
-        btn.style.background = hex;
+        const active = String(this.appearance.skinTone || '').toLowerCase() === c.hex.toLowerCase();
+        btn.className = `swatch-btn${active ? ' active' : ''}`;
+        btn.style.background = c.hex;
+        btn.title = c.nome;
         btn.addEventListener('click', () => {
-          this.appearance[prop] = hex;
+          this.appearance.skinTone = c.hex;
+          this.appearance.skinColor = c.hex;
           this.clearGeneratedVisualNote();
           this.renderSwatches();
         });
-        el.appendChild(btn);
+        skinEl.appendChild(btn);
       }
-    };
+    }
 
-    buildColorRow('palette-skin', SKIN_PALETTE, 'skinColor');
-    buildColorRow('palette-hair', HAIR_PALETTE, 'hairColor');
+    const hairEl = document.getElementById('palette-hair');
+    if (hairEl) {
+      hairEl.innerHTML = '';
+      for (const hc of opts.hairColors || FALLBACK_APPEARANCE_OPTIONS.hairColors) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const active = String(this.appearance.hairColor || '').toLowerCase() === hc.hex.toLowerCase();
+        btn.className = `swatch-btn${active ? ' active' : ''}`;
+        btn.style.background = hc.hex;
+        btn.title = hc.nome;
+        btn.addEventListener('click', () => {
+          this.appearance.hairColor = hc.hex;
+          this.clearGeneratedVisualNote();
+          this.renderSwatches();
+        });
+        hairEl.appendChild(btn);
+      }
+    }
 
     const hueEl = document.getElementById('palette-hue');
     if (hueEl) {

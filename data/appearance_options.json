@@ -1,0 +1,197 @@
+{
+  "bodies": [
+    {
+      "id": "masculino",
+      "nome": "Masculino",
+      "baseGender": "m",
+      "scaleX": 1.0,
+      "scaleY": 1.0,
+      "promptDesc": "male athletic heroic adventurer build"
+    },
+    {
+      "id": "feminino",
+      "nome": "Feminino",
+      "baseGender": "f",
+      "scaleX": 0.96,
+      "scaleY": 0.98,
+      "promptDesc": "female graceful heroic adventurer build"
+    },
+    {
+      "id": "robusto",
+      "nome": "Robusto",
+      "baseGender": "m",
+      "scaleX": 1.12,
+      "scaleY": 1.05,
+      "promptDesc": "broad-shouldered heavy muscular sturdy warrior build"
+    },
+    {
+      "id": "esguio",
+      "nome": "Esguio",
+      "baseGender": "f",
+      "scaleX": 0.90,
+      "scaleY": 1.02,
+      "promptDesc": "lithe slender nimble agile adventurer build"
+    }
+  ],
+  "faces": [
+    {
+      "id": "jovem",
+      "nome": "Jovem",
+      "promptDesc": "youthful bright determined face with hopeful courageous eyes",
+      "thumbnailPattern": "/assets/portraits/presets/jovem_{gender}.png"
+    },
+    {
+      "id": "veterano",
+      "nome": "Veterano",
+      "promptDesc": "battle-hardened veteran face with faint cheek scar and resolute seasoned gaze",
+      "thumbnailPattern": "/assets/portraits/presets/veterano_{gender}.png"
+    },
+    {
+      "id": "nobre",
+      "nome": "Nobre",
+      "promptDesc": "refined aristocratic noble face with high cheekbones and composed proud expression",
+      "thumbnailPattern": "/assets/portraits/presets/nobre_{gender}.png"
+    },
+    {
+      "id": "selvagem",
+      "nome": "Selvagem",
+      "promptDesc": "fierce untamed wild face with intense piercing eyes and bold warlike grin",
+      "thumbnailPattern": "/assets/portraits/presets/selvagem_{gender}.png"
+    },
+    {
+      "id": "sereno",
+      "nome": "Sereno",
+      "promptDesc": "calm tranquil wise face with gentle compassionate smile and peaceful eyes",
+      "thumbnailPattern": "/assets/portraits/presets/sereno_{gender}.png"
+    },
+    {
+      "id": "misterioso",
+      "nome": "Misterioso",
+      "promptDesc": "enigmatic shadowy face with sly half-smile and sharp mystical eyes",
+      "thumbnailPattern": "/assets/portraits/presets/misterioso_{gender}.png"
+    }
+  ],
+  "hairStyles": [
+    { "id": "curto", "nome": "Curto", "promptDesc": "short neat tousled hair" },
+    { "id": "longo", "nome": "Longo", "promptDesc": "long flowing wavy hair" },
+    { "id": "trancado", "nome": "Trançado", "promptDesc": "intricately braided warrior hair" },
+    { "id": "arrepiado", "nome": "Arrepiado", "promptDesc": "spiky dynamic windswept hair" },
+    { "id": "capuz", "nome": "Capuz", "promptDesc": "hooded adventurer cowl with hair framing the face" },
+    { "id": "careca", "nome": "Careca", "promptDesc": "clean-shaven bald head" }
+  ],
+  "hairColors": [
+    { "id": "preto", "nome": "Preto", "hex": "#18181b", "promptDesc": "jet black" },
+    { "id": "castanho", "nome": "Castanho", "hex": "#5c341d", "promptDesc": "warm chestnut brown" },
+    { "id": "loiro", "nome": "Loiro", "hex": "#eab308", "promptDesc": "bright golden blonde" },
+    { "id": "ruivo", "nome": "Ruivo", "hex": "#c2410c", "promptDesc": "fiery copper red" },
+    { "id": "prateado", "nome": "Prateado", "hex": "#cbd5e1", "promptDesc": "gleaming silver" },
+    { "id": "branco", "nome": "Branco", "hex": "#f8fafc", "promptDesc": "snow white" },
+    { "id": "azul_meia_noite", "nome": "Azul-Meia-Noite", "hex": "#1e3a8a", "promptDesc": "deep midnight sapphire blue" },
+    { "id": "esmeralda", "nome": "Esmeralda", "hex": "#15803d", "promptDesc": "vibrant forest emerald green" }
+  ],
+  "skinPalettes": {
+    "humanoide": {
+      "label": "Tons de Pele",
+      "colors": [
+        { "nome": "Marfim", "hex": "#f8e2ce", "promptDesc": "fair ivory skin" },
+        { "nome": "Pêssego", "hex": "#f1c29b", "promptDesc": "warm peach skin" },
+        { "nome": "Bronzeado", "hex": "#d99b6c", "promptDesc": "sun-kissed golden tan skin" },
+        { "nome": "Âmbar", "hex": "#b47448", "promptDesc": "warm amber brown skin" },
+        { "nome": "Castanho", "hex": "#8a5230", "promptDesc": "rich chestnut brown skin" },
+        { "nome": "Ébano", "hex": "#53311d", "promptDesc": "deep ebony brown skin" }
+      ]
+    },
+    "escamas": {
+      "label": "Tons de Escamas",
+      "colors": [
+        { "nome": "Bronze", "hex": "#b45309", "promptDesc": "gleaming metallic bronze scales" },
+        { "nome": "Safira", "hex": "#1d4ed8", "promptDesc": "shimmering sapphire-blue scales" },
+        { "nome": "Carmesim", "hex": "#991b1b", "promptDesc": "deep crimson ruby scales" },
+        { "nome": "Esmeralda", "hex": "#15803d", "promptDesc": "vibrant emerald green scales" },
+        { "nome": "Ouro Solar", "hex": "#ca8a04", "promptDesc": "radiant burnished gold scales" },
+        { "nome": "Obsidiana", "hex": "#334155", "promptDesc": "polished dark obsidian scales" }
+      ]
+    },
+    "orc": {
+      "label": "Tons de Pele Orc",
+      "colors": [
+        { "nome": "Oliva", "hex": "#5f8555", "promptDesc": "olive-green orcish skin" },
+        { "nome": "Musgo", "hex": "#3f623a", "promptDesc": "deep moss-green orcish skin" },
+        { "nome": "Cinza-Ferro", "hex": "#64748b", "promptDesc": "iron-gray orcish skin" },
+        { "nome": "Bronze-Guerra", "hex": "#856a4d", "promptDesc": "weathered bronze-tan orcish skin" }
+      ]
+    },
+    "tiefling": {
+      "label": "Tons Crepusculares",
+      "colors": [
+        { "nome": "Rubi", "hex": "#b91c1c", "promptDesc": "crimson-red tiefling skin" },
+        { "nome": "Vinho", "hex": "#7f1d1d", "promptDesc": "deep burgundy tiefling skin" },
+        { "nome": "Ametista", "hex": "#6d28d9", "promptDesc": "twilight violet tiefling skin" },
+        { "nome": "Índigo", "hex": "#312e81", "promptDesc": "dusky indigo tiefling skin" },
+        { "nome": "Pálido Cinza", "hex": "#cbd5e1", "promptDesc": "pale ashen tiefling skin" }
+      ]
+    },
+    "pelagem": {
+      "label": "Tons de Pelagem",
+      "colors": [
+        { "nome": "Ocre Dourado", "hex": "#d97706", "promptDesc": "spotted golden-ochre feline fur" },
+        { "nome": "Tigre Âmbar", "hex": "#b45309", "promptDesc": "striped amber-orange feline fur" },
+        { "nome": "Neve", "hex": "#e2e8f0", "promptDesc": "snowy white spotted feline fur" },
+        { "nome": "Pantera", "hex": "#27272a", "promptDesc": "sleek charcoal-black feline fur" },
+        { "nome": "Linces", "hex": "#a8a29e", "promptDesc": "silver-gray lynx fur" }
+      ]
+    },
+    "metal_pedra": {
+      "label": "Tons de Chassi / Rocha",
+      "colors": [
+        { "nome": "Aço Polido", "hex": "#94a3b8", "promptDesc": "polished steel and slate metallic plating" },
+        { "nome": "Latão Antigo", "hex": "#b45309", "promptDesc": "burnished antique brass and iron plating" },
+        { "nome": "Granito", "hex": "#64748b", "promptDesc": "carved mountain granite stone skin" },
+        { "nome": "Obsidiana Rúnica", "hex": "#334155", "promptDesc": "dark obsidian runic armor plating" },
+        { "nome": "Mármore Gélido", "hex": "#cbd5e1", "promptDesc": "pale glacial marble stone skin" }
+      ]
+    },
+    "aquatico": {
+      "label": "Tons Marinhos & Elementais",
+      "colors": [
+        { "nome": "Água-Marinha", "hex": "#2dd4bf", "promptDesc": "luminous aquamarine sea-kin skin" },
+        { "nome": "Safira", "hex": "#38bdf8", "promptDesc": "cerulean ocean-blue skin" },
+        { "nome": "Turquesa", "hex": "#0d9488", "promptDesc": "deep teal pearlescent skin" },
+        { "nome": "Brisa Prata", "hex": "#bae6fd", "promptDesc": "pale sky-silver elemental skin" },
+        { "nome": "Brasa Âmbar", "hex": "#ea580c", "promptDesc": "warm glowing ember-bronze elemental skin" }
+      ]
+    },
+    "silvestre": {
+      "label": "Tons Silvestres & Plumas",
+      "colors": [
+        { "nome": "Casco Verde", "hex": "#4d7c0f", "promptDesc": "mossy olive-green natural skin" },
+        { "nome": "Casca", "hex": "#78350f", "promptDesc": "warm oak-bark brown hide" },
+        { "nome": "Pluma Corvo", "hex": "#334155", "promptDesc": "sleek midnight-black raven feathers" },
+        { "nome": "Pluma Falcão", "hex": "#d6d3d1", "promptDesc": "cream and russet hawk feathers" },
+        { "nome": "Névoa Cinza", "hex": "#94a3b8", "promptDesc": "soft misty blue-gray woodland skin" }
+      ]
+    }
+  },
+  "racePaletteMap": {
+    "humano": "humanoide",
+    "anao": "humanoide",
+    "elfo": "humanoide",
+    "halfling": "humanoide",
+    "gnomo": "humanoide",
+    "aasimar": "humanoide",
+    "draconico": "escamas",
+    "orc": "orc",
+    "tiefling": "tiefling",
+    "tabaxi": "pelagem",
+    "golias": "metal_pedra",
+    "forjado_belico": "metal_pedra",
+    "tritao": "aquatico",
+    "genasi": "aquatico",
+    "tortle": "silvestre",
+    "firbolg": "silvestre",
+    "kenku": "silvestre",
+    "aarakocra": "silvestre",
+    "minotauro": "silvestre",
+    "metamorfo": "metal_pedra"
+  }
+}

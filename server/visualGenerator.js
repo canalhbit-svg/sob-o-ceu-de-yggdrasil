@@ -3,41 +3,45 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { createClient } = require('@supabase/supabase-js');
 
 const ROOT_DIR = path.join(__dirname, '..');
+const DATA_DIR = path.join(ROOT_DIR, 'data');
 const CUSTOM_SPRITES_DIR = path.join(ROOT_DIR, 'public', 'assets', 'sprites', 'custom');
 const CUSTOM_PORTRAITS_DIR = path.join(ROOT_DIR, 'public', 'assets', 'portraits', 'custom');
 const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+const STORAGE_BUCKET = 'character-assets';
 const FORBIDDEN_LORE_RE = /\b(drag[aã]o|drag[oõ]es|dragons?)\b/i;
 
 const SPRITE_STYLE =
   'hand-painted 2.5D chibi-heroic fantasy RPG character sprite, 3/4 top-down front view, inspired by Tree of Savior and Albion Online, warm painterly brush strokes, crisp dark ink outline, full body centered, isolated on a solid pure white background, no ground shadow, no text';
 
 const PORTRAIT_STYLE =
-  'hand-painted high-fantasy RPG character face portrait close-up bust, Baldur\'s Gate style, expressive detailed eyes, warm tavern rim lighting, rich painterly brushwork, centered head and shoulders, no text, no frame, no watermark';
+  'hand-painted high-fantasy RPG character face portrait close-up bust, 1:1 square framing, Baldur\'s Gate and Tree of Savior painterly style, expressive detailed eyes, warm tavern rim lighting, crisp painterly brushwork, centered head and shoulders, no text, no border frame, no watermark';
 
-const RACE_PROMPTS = {
-  humano: 'Human adventurer',
-  anao: 'sturdy stocky Dwarf adventurer with noble features',
-  elfo: 'graceful Elf adventurer with long pointed ears',
-  draconico: 'proud scaled-kin humanoid adventurer with shimmering reptilian scales, noble snout and crystalline crest',
-  golias: 'towering muscular Goliath giant-kin adventurer with subtle tribal stone markings',
-  halfling: 'nimble cheerful Halfling adventurer with lively expressive eyes',
-  gnomo: 'inventive petite Gnome adventurer with bright curious eyes and slightly pointed ears',
-  orc: 'bold fierce Orc adventurer with small lower tusks and strong brow',
-  tiefling: 'charismatic Tiefling adventurer with sleek curved horns and glowing eyes',
-  aasimar: 'radiant celestial Aasimar adventurer with luminous irises and faint golden aura',
-  tabaxi: 'agile Tabaxi feline humanoid adventurer with cat ears and patterned fur',
-  genasi: 'elemental Genasi adventurer with glowing crystalline veins and windswept energy',
-  tritao: 'aquatic Triton sea-kin adventurer with subtle gill fins and pearlescent sheen',
-  firbolg: 'gentle tall Firbolg forest-kin adventurer with mossy accents and serene expression',
-  tortle: 'stalwart Tortle turtle-kin humanoid adventurer with armored shell on back',
-  kenku: 'clever Kenku raven-feathered avian humanoid adventurer with dark plumage and sleek beak',
-  aarakocra: 'noble Aarakocra hawk-feathered winged humanoid adventurer with folded feathered wings',
-  minotauro: 'mighty Minotaur bull-headed humanoid adventurer with impressive curved horns',
-  metamorfo: 'enigmatic Changeling shapeshifter adventurer with pale ethereal features and luminous eyes',
-  forjado_belico: 'heroic Warforged runic construct adventurer with sculpted brass-and-steel plated face and glowing sapphire eyes'
-};
+function loadJson(filename) {
+  return JSON.parse(fs.readFileSync(path.join(DATA_DIR, filename), 'utf8'));
+}
+
+const APPEARANCE_OPTIONS = loadJson('appearance_options.json');
+const RACES = loadJson('races.json');
+
+const RACES_BY_ID = Object.fromEntries(RACES.map((r) => [r.id, r]));
+const BODIES_BY_ID = Object.fromEntries((APPEARANCE_OPTIONS.bodies || []).map((b) => [b.id, b]));
+const FACES_BY_ID = Object.fromEntries((APPEARANCE_OPTIONS.faces || []).map((f) => [f.id, f]));
+const HAIR_STYLES_BY_ID = Object.fromEntries((APPEARANCE_OPTIONS.hairStyles || []).map((h) => [h.id, h]));
+
+const HAIR_COLOR_BY_HEX = {};
+for (const hc of APPEARANCE_OPTIONS.hairColors || []) {
+  HAIR_COLOR_BY_HEX[String(hc.hex).toLowerCase()] = hc.promptDesc;
+}
+
+const SKIN_COLOR_BY_HEX = {};
+for (const palette of Object.values(APPEARANCE_OPTIONS.skinPalettes || {})) {
+  for (const c of palette.colors || []) {
+    SKIN_COLOR_BY_HEX[String(c.hex).toLowerCase()] = c.promptDesc;
+  }
+}
 
 const CLASS_PROMPTS = {
   barbaro: 'wearing fur-trimmed leather harness, wielding a massive iron greataxe',
@@ -55,50 +59,10 @@ const CLASS_PROMPTS = {
   artifice: 'wearing leather workshop coat with brass goggles and glowing vials, carrying a sapphire runic crossbow'
 };
 
-const BODY_PROMPTS = {
-  masculino: 'male athletic build',
-  feminino: 'female graceful heroic build',
-  robusto: 'broad-shouldered heavy muscular build',
-  esguio: 'lithe slender agile build'
-};
-
-const FACE_PROMPTS = {
-  jovem: 'youthful determined face',
-  veterano: 'battle-hardened veteran face with faint scar and seasoned expression',
-  nobre: 'refined aristocratic noble face with composed proud gaze',
-  selvagem: 'wild untamed fierce face with intense piercing eyes'
-};
-
-const HAIR_STYLE_PROMPTS = {
-  curto: 'short tousled hair',
-  longo: 'long flowing hair',
-  tranca: 'intricately braided hair',
-  coque: 'tied-up warrior topknot hair',
-  moicano: 'bold mohawk hairstyle',
-  capuz: 'wearing a stylish hood with hair peeking out',
-  careca: 'clean-shaven bald head'
-};
-
-const COLOR_NAMES = {
-  '#f7dec8': 'fair ivory',
-  '#f1c29b': 'warm peach',
-  '#d99b6c': 'golden tan',
-  '#9c6239': 'warm chestnut brown',
-  '#5c3821': 'rich deep ebony brown',
-  '#4d7c4f': 'olive emerald green',
-  '#b91c1c': 'crimson burgundy',
-  '#38bdf8': 'celestial sapphire blue',
-  '#94a3b8': 'slate stone gray',
-  '#b45309': 'metallic bronze gold',
-  '#4d7c0f': 'mossy forest green',
-  '#334155': 'obsidian charcoal',
-  '#18181b': 'jet black',
-  '#3b2416': 'dark chestnut brown',
-  '#92400e': 'warm auburn copper',
-  '#eab308': 'bright golden blonde',
-  '#dc2626': 'fiery crimson red',
-  '#e2e8f0': 'silver-white',
-  '#7c3aed': 'mystic violet'
+const LEGACY_HAIR_MAP = {
+  tranca: 'trancado',
+  moicano: 'arrepiado',
+  coque: 'curto'
 };
 
 let sharpLib = null;
@@ -108,44 +72,120 @@ try {
   sharpLib = null;
 }
 
-function ensureDirs() {
+let storageClient = null;
+let bucketEnsured = false;
+
+function getStorageClient() {
+  if (storageClient) return storageClient;
+  const url = (process.env.SUPABASE_URL || '').trim();
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
+  if (!url || !key || !/^https?:\/\//i.test(url)) return null;
+  storageClient = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  return storageClient;
+}
+
+async function ensureStorageBucket(client) {
+  if (bucketEnsured || !client) return;
+  try {
+    const { error } = await client.storage.createBucket(STORAGE_BUCKET, {
+      public: true,
+      fileSizeLimit: 5 * 1024 * 1024,
+      allowedMimeTypes: ['image/png', 'image/webp', 'image/jpeg']
+    });
+    if (!error || /already exists|duplicate/i.test(String(error.message || ''))) {
+      bucketEnsured = true;
+    }
+  } catch {
+    // Non-fatal: bucket may already exist or require manual creation with anon key
+  }
+}
+
+async function uploadToSupabaseStorage(storagePath, buffer) {
+  const client = getStorageClient();
+  if (!client) return null;
+  await ensureStorageBucket(client);
+
+  const { error } = await client.storage
+    .from(STORAGE_BUCKET)
+    .upload(storagePath, buffer, {
+      contentType: 'image/png',
+      cacheControl: '31536000',
+      upsert: true
+    });
+
+  if (error) {
+    throw new Error(`Supabase Storage (${storagePath}): ${error.message}`);
+  }
+
+  const { data } = client.storage.from(STORAGE_BUCKET).getPublicUrl(storagePath);
+  return data && data.publicUrl ? data.publicUrl : null;
+}
+
+function ensureLocalDirs() {
   fs.mkdirSync(CUSTOM_SPRITES_DIR, { recursive: true });
   fs.mkdirSync(CUSTOM_PORTRAITS_DIR, { recursive: true });
 }
 
-function describeColor(hex, fallback) {
-  const key = String(hex || '').trim().toLowerCase();
-  return COLOR_NAMES[key] || fallback;
-}
-
 function sanitizeInput(raw = {}) {
-  const raceId = RACE_PROMPTS[raw.raceId] ? raw.raceId : 'humano';
+  const raceId = RACES_BY_ID[raw.raceId] ? raw.raceId : 'humano';
   const classId = CLASS_PROMPTS[raw.classId] ? raw.classId : 'guerreiro';
-  const bodyType = BODY_PROMPTS[raw.bodyType] ? raw.bodyType : 'masculino';
-  const faceStyle = FACE_PROMPTS[raw.faceStyle] ? raw.faceStyle : 'jovem';
-  const hairStyle = HAIR_STYLE_PROMPTS[raw.hairStyle] ? raw.hairStyle : 'curto';
-  const hairColor = /^#[0-9a-fA-F]{6}$/.test(String(raw.hairColor || '')) ? String(raw.hairColor).toLowerCase() : '#3b2416';
-  const skinTone = /^#[0-9a-fA-F]{6}$/.test(String(raw.skinTone || '')) ? String(raw.skinTone).toLowerCase() : '#f1c29b';
-  return { raceId, classId, bodyType, faceStyle, hairStyle, hairColor, skinTone };
+
+  const rawBody = raw.bodyId || raw.bodyType || 'masculino';
+  const bodyId = BODIES_BY_ID[rawBody] ? rawBody : 'masculino';
+
+  const rawFace = raw.faceId || raw.faceStyle || 'jovem';
+  const faceId = FACES_BY_ID[rawFace] ? rawFace : 'jovem';
+
+  const rawHair = LEGACY_HAIR_MAP[raw.hairStyle] || raw.hairStyle || 'curto';
+  const hairStyle = HAIR_STYLES_BY_ID[rawHair] ? rawHair : 'curto';
+
+  const hairColor = /^#[0-9a-fA-F]{6}$/.test(String(raw.hairColor || ''))
+    ? String(raw.hairColor).toLowerCase()
+    : '#5c341d';
+
+  const rawSkin = raw.skinTone || raw.skinColor || '';
+  const skinTone = /^#[0-9a-fA-F]{6}$/.test(String(rawSkin))
+    ? String(rawSkin).toLowerCase()
+    : '#f1c29b';
+
+  const regenerate = Boolean(raw.regenerate);
+
+  return {
+    raceId,
+    classId,
+    bodyId,
+    faceId,
+    hairStyle,
+    hairColor,
+    skinTone,
+    regenerate
+  };
 }
 
 function buildPrompts(spec) {
-  const raceDesc = RACE_PROMPTS[spec.raceId];
-  const clsDesc = CLASS_PROMPTS[spec.classId];
-  const bodyDesc = BODY_PROMPTS[spec.bodyType];
-  const faceDesc = FACE_PROMPTS[spec.faceStyle];
-  const hairDesc = spec.hairStyle === 'careca'
-    ? HAIR_STYLE_PROMPTS.careca
-    : `${describeColor(spec.hairColor, 'dark brown')} ${HAIR_STYLE_PROMPTS[spec.hairStyle]}`;
-  const skinDesc = `${describeColor(spec.skinTone, 'warm')} skin or scales tone`;
+  const race = RACES_BY_ID[spec.raceId] || RACES[0];
+  const body = BODIES_BY_ID[spec.bodyId] || APPEARANCE_OPTIONS.bodies[0];
+  const face = FACES_BY_ID[spec.faceId] || APPEARANCE_OPTIONS.faces[0];
+  const hairStyleObj = HAIR_STYLES_BY_ID[spec.hairStyle] || APPEARANCE_OPTIONS.hairStyles[0];
+  const clsDesc = CLASS_PROMPTS[spec.classId] || CLASS_PROMPTS.guerreiro;
 
-  const coreIdentity = `${bodyDesc} ${raceDesc}, ${faceDesc}, ${skinDesc}, ${hairDesc}, ${clsDesc}`;
+  const raceTraits = race.visualTraits || 'fantasy adventurer';
+  const hairColorDesc = HAIR_COLOR_BY_HEX[spec.hairColor] || 'rich natural colored';
+  const hairDesc = spec.hairStyle === 'careca'
+    ? hairStyleObj.promptDesc
+    : `${hairColorDesc} ${hairStyleObj.promptDesc}`;
+  const skinDesc = SKIN_COLOR_BY_HEX[spec.skinTone] || 'warm natural fantasy skin or scales tone';
+
+  const coreIdentity = `${body.promptDesc}, ${raceTraits}, ${face.promptDesc}, ${skinDesc}, ${hairDesc}, ${clsDesc}`;
   const spritePrompt = `${coreIdentity}, ${SPRITE_STYLE}`;
-  const portraitPrompt = `${bodyDesc} ${raceDesc}, ${faceDesc}, ${skinDesc}, ${hairDesc}, ${clsDesc}, ${PORTRAIT_STYLE}`;
+  const portraitPrompt = `${coreIdentity}, ${PORTRAIT_STYLE}`;
 
   if (FORBIDDEN_LORE_RE.test(spritePrompt) || FORBIDDEN_LORE_RE.test(portraitPrompt)) {
     throw new Error('Prompt bloqueado pela regra de lore.');
   }
+
   return { spritePrompt, portraitPrompt };
 }
 
@@ -262,21 +302,41 @@ async function formatPortraitPng(imageBuffer) {
 }
 
 async function generateCharacterVisuals(rawInput) {
-  ensureDirs();
+  ensureLocalDirs();
   const spec = sanitizeInput(rawInput);
+
+  const hashSeed = spec.regenerate
+    ? `${JSON.stringify(spec)}:${Date.now()}:${crypto.randomBytes(4).toString('hex')}`
+    : JSON.stringify({
+        raceId: spec.raceId,
+        classId: spec.classId,
+        bodyId: spec.bodyId,
+        faceId: spec.faceId,
+        hairStyle: spec.hairStyle,
+        hairColor: spec.hairColor,
+        skinTone: spec.skinTone
+      });
+
   const hash = crypto
     .createHash('sha256')
-    .update(JSON.stringify(spec))
+    .update(hashSeed)
     .digest('hex')
     .slice(0, 16);
 
-  const spriteFile = path.join(CUSTOM_SPRITES_DIR, `${hash}.png`);
-  const portraitFile = path.join(CUSTOM_PORTRAITS_DIR, `${hash}.png`);
-  const customSpriteUrl = `/assets/sprites/custom/${hash}.png`;
-  const portraitUrl = `/assets/portraits/custom/${hash}.png`;
+  const localSpriteFile = path.join(CUSTOM_SPRITES_DIR, `${hash}.png`);
+  const localPortraitFile = path.join(CUSTOM_PORTRAITS_DIR, `${hash}.png`);
+  const localSpriteUrl = `/assets/sprites/custom/${hash}.png`;
+  const localPortraitUrl = `/assets/portraits/custom/${hash}.png`;
 
-  if (fs.existsSync(spriteFile) && fs.existsSync(portraitFile)) {
-    return { ok: true, cached: true, hash, customSpriteUrl, portraitUrl };
+  if (!spec.regenerate && fs.existsSync(localSpriteFile) && fs.existsSync(localPortraitFile)) {
+    return {
+      ok: true,
+      cached: true,
+      storage: 'local',
+      hash,
+      customSpriteUrl: localSpriteUrl,
+      portraitUrl: localPortraitUrl
+    };
   }
 
   const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
@@ -302,10 +362,42 @@ async function generateCharacterVisuals(rawInput) {
       formatPortraitPng(rawPortrait)
     ]);
 
-    fs.writeFileSync(spriteFile, transparentSprite);
-    fs.writeFileSync(portraitFile, cleanPortrait);
+    // Always write local cache copy as instant fallback
+    try {
+      fs.writeFileSync(localSpriteFile, transparentSprite);
+      fs.writeFileSync(localPortraitFile, cleanPortrait);
+    } catch {
+      // Ignore read-only filesystem errors in cloud hosts
+    }
 
-    return { ok: true, cached: false, hash, customSpriteUrl, portraitUrl };
+    // Prefer Supabase Storage public bucket `character-assets`
+    try {
+      const [cloudSpriteUrl, cloudPortraitUrl] = await Promise.all([
+        uploadToSupabaseStorage(`sprites/${hash}.png`, transparentSprite),
+        uploadToSupabaseStorage(`portraits/${hash}.png`, cleanPortrait)
+      ]);
+      if (cloudSpriteUrl && cloudPortraitUrl) {
+        return {
+          ok: true,
+          cached: false,
+          storage: 'supabase',
+          hash,
+          customSpriteUrl: cloudSpriteUrl,
+          portraitUrl: cloudPortraitUrl
+        };
+      }
+    } catch (storageErr) {
+      console.warn('[VisualGenerator] Falha no Supabase Storage, usando fallback local:', storageErr.message);
+    }
+
+    return {
+      ok: true,
+      cached: false,
+      storage: 'local',
+      hash,
+      customSpriteUrl: localSpriteUrl,
+      portraitUrl: localPortraitUrl
+    };
   } catch (err) {
     return {
       ok: false,
@@ -317,5 +409,7 @@ async function generateCharacterVisuals(rawInput) {
 
 module.exports = {
   generateCharacterVisuals,
-  sanitizeInput
+  sanitizeInput,
+  buildPrompts,
+  STORAGE_BUCKET
 };

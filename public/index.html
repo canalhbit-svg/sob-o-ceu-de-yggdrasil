@@ -134,47 +134,105 @@
     </div>
   </section>
 
-  <!-- 2B. CRIADOR DE PERSONAGEM EM ABAS LIMPAS -->
+  <!-- 2B. CRIADOR DE PERSONAGEM EM 2 COLUNAS (PRÉVIA VIVA + 4 ABAS) -->
   <section id="creator-screen" class="overlay-screen">
     <div class="card creator-card">
       <div class="select-topbar">
         <div>
           <h1>Forjar Novo Aventureiro</h1>
-          <p>Conta: <strong id="creator-account-name">—</strong> · Crônicas dos Cinco Reinos</p>
+          <p>Conta: <strong id="creator-account-name">—</strong> · 20 Raças · 13 Classes · Personalização 2.5D + IA</p>
         </div>
         <button id="btn-creator-back" type="button" class="ghost-btn">← Voltar</button>
       </div>
 
-      <div class="creator-steps-tabs" role="tablist">
-        <button type="button" class="step-tab active" data-creator-tab="especie">1. Espécie</button>
-        <button type="button" class="step-tab" data-creator-tab="aparencia">2. Aparência</button>
-        <button type="button" class="step-tab" data-creator-tab="classe">3. Classe</button>
-        <button type="button" class="step-tab" data-creator-tab="final">4. Antecedente &amp; Nome</button>
-      </div>
-
       <form id="creator-form" class="creator-grid">
-        <div class="creator-left">
-          <!-- ABA 1: ESPÉCIE (20 RAÇAS COM BUSCA E GRADE LIMPA) -->
-          <div class="creator-pane active" data-creator-pane="especie">
+        <!-- COLUNA ESQUERDA: PALCO DE PRÉVIA VIVA + RESUMO + IA -->
+        <aside class="summary-panel creator-preview-col">
+          <div class="preview-stage-wrap">
+            <div class="dual-preview-row">
+              <div class="portrait-card-wrap">
+                <div id="creator-portrait-frame" class="bg-portrait-frame">
+                  <canvas id="creator-portrait-canvas" width="96" height="96"></canvas>
+                  <img id="creator-portrait-img" class="hidden" alt="Retrato do personagem">
+                </div>
+                <small id="creator-portrait-caption" class="portrait-caption">Retrato</small>
+              </div>
+              <canvas id="creator-preview-canvas" width="196" height="192"></canvas>
+            </div>
+
+            <div class="preview-controls-stack">
+              <div class="preview-rotate-bar">
+                <button type="button" class="mini-anim-btn active" data-anim="idle">Parado</button>
+                <button type="button" class="mini-anim-btn" data-anim="walk">Andando</button>
+                <button type="button" class="mini-anim-btn" data-anim="attack">Atacando</button>
+                <button type="button" id="btn-flip-preview" class="mini-rot-btn" title="Virar personagem">⇄ Virar</button>
+                <button type="button" id="btn-random-visual" class="mini-rand-btn" title="Aparência aleatória">🎲 Aleatório</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- BOTÃO DE DESTAQUE: GERAR VISUAL ÚNICO (IA) -->
+          <div class="ai-gen-box">
+            <div class="ai-gen-actions">
+              <button type="button" id="btn-generate-ai-visual" class="ai-gen-btn">✨ Gerar Visual Único (IA)</button>
+              <button type="button" id="btn-regenerate-ai-visual" class="ai-regen-btn hidden" title="Gerar nova variação">🔄 Regerar</button>
+            </div>
+            <div id="ai-gen-status" class="ai-gen-status">Opcional (~4-6s): pinta um Sprite 2.5D transparente e Retrato sob medida salvos na nuvem.</div>
+          </div>
+
+          <!-- RESUMO DINÂMICO DO PERSONAGEM -->
+          <div id="creator-dynamic-summary" class="hero-summary-card"></div>
+
+          <h2 class="section-label">Atributos Finais &amp; Status</h2>
+          <div id="preview-attrs" class="attr-bars-list"></div>
+          <div id="preview-stats" class="stats-grid"></div>
+        </aside>
+
+        <!-- COLUNA DIREITA: 4 ABAS ORGANIZADAS -->
+        <div class="creator-config-col">
+          <div class="creator-steps-tabs" role="tablist">
+            <button type="button" class="step-tab active" data-creator-tab="raca">1. Raça (20)</button>
+            <button type="button" class="step-tab" data-creator-tab="classe">2. Classe (13)</button>
+            <button type="button" class="step-tab" data-creator-tab="aparencia">3. Corpo &amp; Rosto</button>
+            <button type="button" class="step-tab" data-creator-tab="final">4. Antecedente &amp; Nome</button>
+          </div>
+
+          <!-- ABA 1: RAÇA (20 ESPÉCIES COM BUSCA) -->
+          <div class="creator-pane active" data-creator-pane="raca">
             <div class="field" style="margin-bottom:8px">
-              <label for="race-search">Espécie — Escolha entre as 20 Linhagens</label>
-              <input id="race-search" type="search" placeholder="Filtrar espécie (ex.: Elfo, Anão, Tabaxi, Tortle...)" autocomplete="off">
+              <label for="race-search">Raça / Espécie — 20 Linhagens de Yggdrasil</label>
+              <input id="race-search" type="search" placeholder="Buscar espécie (ex.: Elfo, Anão, Tabaxi, Tortle, Forjado...)" autocomplete="off">
               <select id="char-race" class="sr-only" aria-hidden="true"></select>
             </div>
             <div id="race-grid" class="race-grid" role="listbox" aria-label="20 Espécies"></div>
             <div id="preview-race" class="info-box race-box"></div>
             <div class="step-nav-row">
               <span></span>
-              <button type="button" class="ghost-btn" data-jump-tab="aparencia">Próximo: Aparência →</button>
+              <button type="button" class="ghost-btn" data-jump-tab="classe">Próximo: Classe →</button>
             </div>
           </div>
 
-          <!-- ABA 2: APARÊNCIA 2.5D + GERAÇÃO DE VISUAL ÚNICO IA -->
+          <!-- ABA 2: CLASSE (13 VOCAÇÕES EM GRADE VISUAL) -->
+          <div class="creator-pane" data-creator-pane="classe">
+            <div class="field" style="margin-bottom:8px">
+              <label>Classe — 13 Vocações (Classe Única D&amp;D 2024)</label>
+              <select id="char-class" class="sr-only" aria-hidden="true"></select>
+            </div>
+            <div id="class-grid" class="class-grid" role="listbox" aria-label="13 Classes"></div>
+            <div id="preview-class" class="info-box class-box"></div>
+            <div id="preview-class-skills" class="creator-skills-grid"></div>
+            <div class="step-nav-row">
+              <button type="button" class="ghost-btn" data-jump-tab="raca">← Raça</button>
+              <button type="button" class="ghost-btn" data-jump-tab="aparencia">Próximo: Corpo &amp; Rosto →</button>
+            </div>
+          </div>
+
+          <!-- ABA 3: CORPO & ROSTO + CABELO + PELE ADAPTATIVA + AURA -->
           <div class="creator-pane" data-creator-pane="aparencia">
             <div class="visual-controls-stack">
-              <div class="field">
+              <div class="field" style="margin-bottom:0">
                 <label>Corpo</label>
-                <div class="choice-pill-grid four-col" role="group" aria-label="Tipo de Corpo">
+                <div id="body-grid" class="choice-pill-grid four-col" role="group" aria-label="Tipo de Corpo">
                   <button type="button" class="choice-pill active" data-body="masculino">♂ Masculino</button>
                   <button type="button" class="choice-pill" data-body="feminino">♀ Feminino</button>
                   <button type="button" class="choice-pill" data-body="robusto">Robusto</button>
@@ -182,76 +240,41 @@
                 </div>
               </div>
 
-              <div class="field">
-                <label>Rosto / Estilo</label>
-                <div class="choice-pill-grid four-col" role="group" aria-label="Estilo do Rosto">
-                  <button type="button" class="choice-pill active" data-face="jovem">Jovem</button>
-                  <button type="button" class="choice-pill" data-face="veterano">Veterano</button>
-                  <button type="button" class="choice-pill" data-face="nobre">Nobre</button>
-                  <button type="button" class="choice-pill" data-face="selvagem">Selvagem</button>
-                </div>
+              <div class="field" style="margin-bottom:0">
+                <label>Rosto &amp; Expressão (6 Estilos)</label>
+                <div id="face-grid" class="face-card-grid" role="group" aria-label="Estilo do Rosto"></div>
+              </div>
+
+              <div class="field" style="margin-bottom:0">
+                <label>Estilo de Cabelo</label>
+                <div id="hair-style-grid" class="choice-pill-grid six-col" role="group" aria-label="Estilo de Cabelo"></div>
               </div>
 
               <div class="appearance-two-col">
-                <div class="field">
-                  <label for="app-hair-style">Estilo de Cabelo</label>
-                  <select id="app-hair-style">
-                    <option value="curto">Curto</option>
-                    <option value="longo">Longo</option>
-                    <option value="tranca">Trança</option>
-                    <option value="coque">Coque</option>
-                    <option value="moicano">Moicano</option>
-                    <option value="capuz">Capuz</option>
-                    <option value="careca">Careca</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label>Cor do Cabelo</label>
+                <div class="field" style="margin-bottom:0">
+                  <label>Cor do Cabelo (8 Cores)</label>
                   <div id="palette-hair" class="swatch-row"></div>
                 </div>
+                <div class="field" style="margin-bottom:0">
+                  <label id="skin-palette-label">Tom de Pele / Escamas</label>
+                  <div id="palette-skin" class="swatch-row"></div>
+                </div>
               </div>
 
-              <div class="field">
-                <label>Cor da Pele / Escamas</label>
-                <div id="palette-skin" class="swatch-row"></div>
-              </div>
-
-              <div class="field">
+              <div class="field" style="margin-bottom:0">
                 <label>Tonalidade / Paleta (Matiz)</label>
                 <div id="palette-hue" class="hue-grid"></div>
               </div>
 
-              <div class="field">
-                <label>Aura / Anel nos Pés</label>
+              <div class="field" style="margin-bottom:0">
+                <label>Aura / Anel nos Pés (Opcional)</label>
                 <div id="palette-aura" class="swatch-row"></div>
               </div>
 
-              <div class="ai-gen-box">
-                <button type="button" id="btn-generate-ai-visual" class="ai-gen-btn">✨ Gerar Sprite + Retrato Único (IA)</button>
-                <div id="ai-gen-status" class="ai-gen-status">Opcional (~5s): pinta um sprite 2.5D e um retrato exclusivos para esta combinação.</div>
-              </div>
-
-              <div class="field" style="margin-bottom:0">
-                <label>Escala da Espécie (Automática)</label>
-                <div id="preview-scale-info" class="info-box scale-box"></div>
-              </div>
+              <div id="preview-scale-info" class="info-box scale-box"></div>
             </div>
             <div class="step-nav-row">
-              <button type="button" class="ghost-btn" data-jump-tab="especie">← Espécie</button>
-              <button type="button" class="ghost-btn" data-jump-tab="classe">Próximo: Classe →</button>
-            </div>
-          </div>
-
-          <!-- ABA 3: CLASSE (13) + 4 SKILLS -->
-          <div class="creator-pane" data-creator-pane="classe">
-            <div class="field">
-              <label for="char-class">Classe (13 Vocações — Classe Única)</label>
-              <select id="char-class"></select>
-            </div>
-            <div id="preview-class" class="info-box class-box"></div>
-            <div id="preview-class-skills" class="creator-skills-grid"></div>
-            <div class="step-nav-row">
-              <button type="button" class="ghost-btn" data-jump-tab="aparencia">← Aparência</button>
+              <button type="button" class="ghost-btn" data-jump-tab="classe">← Classe</button>
               <button type="button" class="ghost-btn" data-jump-tab="final">Próximo: Antecedente &amp; Nome →</button>
             </div>
           </div>
@@ -268,43 +291,13 @@
             </div>
             <div id="preview-bg" class="info-box bg-box"></div>
             <div class="step-nav-row">
-              <button type="button" class="ghost-btn" data-jump-tab="classe">← Classe</button>
+              <button type="button" class="ghost-btn" data-jump-tab="aparencia">← Corpo &amp; Rosto</button>
               <span></span>
             </div>
           </div>
 
           <button id="creator-submit" class="primary-btn" type="submit">Criar Personagem e Entrar</button>
           <p id="creator-error" class="error-msg" role="alert"></p>
-        </div>
-
-        <div class="summary-panel">
-          <div class="preview-stage-wrap">
-            <div class="dual-preview-row">
-              <div class="portrait-card-wrap">
-                <div id="creator-portrait-frame" class="bg-portrait-frame">
-                  <canvas id="creator-portrait-canvas" width="96" height="96"></canvas>
-                  <img id="creator-portrait-img" class="hidden" alt="Retrato do personagem">
-                </div>
-                <small class="portrait-caption">Retrato</small>
-              </div>
-              <canvas id="creator-preview-canvas" width="200" height="196"></canvas>
-            </div>
-            <div class="preview-controls-stack">
-              <div class="preview-rotate-bar">
-                <button type="button" class="mini-rot-btn" data-rot="left">◀ Esquerda</button>
-                <button type="button" class="mini-rot-btn active" data-rot="right">Direita ▶</button>
-              </div>
-              <div class="preview-rotate-bar">
-                <button type="button" class="mini-anim-btn active" data-anim="idle">Parado</button>
-                <button type="button" class="mini-anim-btn" data-anim="walk">Andando</button>
-                <button type="button" class="mini-anim-btn" data-anim="attack">Atacando</button>
-                <button type="button" id="btn-random-visual" class="mini-rand-btn">🎲 Aleatório</button>
-              </div>
-            </div>
-          </div>
-          <h2 class="section-label">Atributos Finais &amp; Status</h2>
-          <div id="preview-attrs" class="attr-bars-list"></div>
-          <div id="preview-stats" class="stats-grid"></div>
         </div>
       </form>
     </div>

@@ -27,13 +27,16 @@ const DEFAULT_QUESTS_OBJ = {
 
 const DEFAULT_APPEARANCE_OBJ = {
   gender: 'm',
+  bodyId: 'masculino',
   bodyType: 'masculino',
+  faceId: 'jovem',
   faceStyle: 'jovem',
   hueShift: 'original',
   auraColor: 'none',
+  skinTone: '#f1c29b',
   skinColor: '#f1c29b',
   hairStyle: 'curto',
-  hairColor: '#3b2416',
+  hairColor: '#5c341d',
   eyeColor: '#2563eb',
   outfitColor: '#2563eb',
   capeColor: '#7f1d1d',
@@ -44,16 +47,29 @@ const DEFAULT_APPEARANCE_OBJ = {
 
 const VALID_GENDERS = new Set(['m', 'f']);
 const VALID_BODY_TYPES = new Set(['masculino', 'feminino', 'robusto', 'esguio']);
-const VALID_FACE_STYLES = new Set(['jovem', 'veterano', 'nobre', 'selvagem']);
+const VALID_FACE_STYLES = new Set(['jovem', 'veterano', 'nobre', 'selvagem', 'sereno', 'misterioso']);
 const VALID_HUE_SHIFTS = new Set(['original', 'safira', 'carmesim', 'esmeralda', 'ouro', 'crepusculo']);
-const VALID_HAIR_STYLES = new Set(['careca', 'curto', 'longo', 'tranca', 'moicano', 'coque', 'capuz']);
+const VALID_HAIR_STYLES = new Set(['careca', 'curto', 'longo', 'trancado', 'arrepiado', 'capuz', 'tranca', 'moicano', 'coque']);
 const VALID_EXTRAS = new Set(['nenhum', 'cicatriz', 'barba', 'bandana', 'tiara']);
 
-function sanitizeCustomAssetUrl(val, prefix) {
+function sanitizeCustomAssetUrl(val, localPrefix, storageFolder) {
   if (typeof val !== 'string') return null;
   const trimmed = val.trim();
-  const re = new RegExp(`^${prefix.replace(/\//g, '\\/')}[a-f0-9]{8,32}\\.png$`);
-  return re.test(trimmed) ? trimmed : null;
+  if (!trimmed) return null;
+  const localRe = new RegExp(`^${localPrefix.replace(/\//g, '\\/')}[a-f0-9]{8,32}\\.png$`);
+  if (localRe.test(trimmed)) return trimmed;
+
+  // Allow public Supabase Storage URLs from the `character-assets` bucket
+  try {
+    const parsed = new URL(trimmed);
+    const storageRe = new RegExp(`\\/storage\\/v1\\/object\\/public\\/character-assets\\/${storageFolder}\\/[a-f0-9]{8,32}\\.png$`);
+    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && storageRe.test(parsed.pathname)) {
+      return trimmed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function sanitizeHexColor(val, fallback) {
@@ -67,31 +83,45 @@ function sanitizeHexColor(val, fallback) {
 function normalizeAppearance(raw) {
   const parsed = parseJsonSafe(raw, {});
   const src = parsed && typeof parsed === 'object' ? parsed : {};
-  const bodyType = VALID_BODY_TYPES.has(src.bodyType)
-    ? src.bodyType
+  const rawBody = src.bodyId || src.bodyType;
+  const bodyId = VALID_BODY_TYPES.has(rawBody)
+    ? rawBody
     : src.gender === 'f'
       ? 'feminino'
-      : DEFAULT_APPEARANCE_OBJ.bodyType;
+      : DEFAULT_APPEARANCE_OBJ.bodyId;
   const gender = VALID_GENDERS.has(src.gender)
     ? src.gender
-    : bodyType === 'feminino'
+    : (bodyId === 'feminino' || bodyId === 'esguio')
       ? 'f'
       : 'm';
+  const rawFace = src.faceId || src.faceStyle;
+  const faceId = VALID_FACE_STYLES.has(rawFace) ? rawFace : DEFAULT_APPEARANCE_OBJ.faceId;
+  const rawHair = src.hairStyle === 'tranca'
+    ? 'trancado'
+    : src.hairStyle === 'moicano'
+      ? 'arrepiado'
+      : src.hairStyle;
+  const hairStyle = VALID_HAIR_STYLES.has(rawHair) ? rawHair : DEFAULT_APPEARANCE_OBJ.hairStyle;
+  const skinTone = sanitizeHexColor(src.skinTone || src.skinColor, DEFAULT_APPEARANCE_OBJ.skinTone);
+
   return {
     gender,
-    bodyType,
-    faceStyle: VALID_FACE_STYLES.has(src.faceStyle) ? src.faceStyle : DEFAULT_APPEARANCE_OBJ.faceStyle,
+    bodyId,
+    bodyType: bodyId,
+    faceId,
+    faceStyle: faceId,
     hueShift: VALID_HUE_SHIFTS.has(src.hueShift) ? src.hueShift : DEFAULT_APPEARANCE_OBJ.hueShift,
     auraColor: sanitizeHexColor(src.auraColor, DEFAULT_APPEARANCE_OBJ.auraColor),
-    skinColor: sanitizeHexColor(src.skinColor, DEFAULT_APPEARANCE_OBJ.skinColor),
-    hairStyle: VALID_HAIR_STYLES.has(src.hairStyle) ? src.hairStyle : DEFAULT_APPEARANCE_OBJ.hairStyle,
+    skinTone,
+    skinColor: skinTone,
+    hairStyle,
     hairColor: sanitizeHexColor(src.hairColor, DEFAULT_APPEARANCE_OBJ.hairColor),
     eyeColor: sanitizeHexColor(src.eyeColor, DEFAULT_APPEARANCE_OBJ.eyeColor),
     outfitColor: sanitizeHexColor(src.outfitColor, DEFAULT_APPEARANCE_OBJ.outfitColor),
     capeColor: sanitizeHexColor(src.capeColor, DEFAULT_APPEARANCE_OBJ.capeColor),
     extra: VALID_EXTRAS.has(src.extra) ? src.extra : DEFAULT_APPEARANCE_OBJ.extra,
-    customSpriteUrl: sanitizeCustomAssetUrl(src.customSpriteUrl, '/assets/sprites/custom/'),
-    portraitUrl: sanitizeCustomAssetUrl(src.portraitUrl, '/assets/portraits/custom/')
+    customSpriteUrl: sanitizeCustomAssetUrl(src.customSpriteUrl, '/assets/sprites/custom/', 'sprites'),
+    portraitUrl: sanitizeCustomAssetUrl(src.portraitUrl, '/assets/portraits/custom/', 'portraits')
   };
 }
 

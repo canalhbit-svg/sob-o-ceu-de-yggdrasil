@@ -45,6 +45,7 @@ const ENEMIES = loadDataJson('enemies.json');
 const NPCS = loadDataJson('npcs.json');
 const QUESTS = loadDataJson('quests.json');
 const WORLD_ATLAS = loadDataJson('world_atlas.json');
+const APPEARANCE_OPTIONS = loadDataJson('appearance_options.json');
 
 const CLASSES_BY_ID = Object.fromEntries(CLASSES.map((c) => [c.id, c]));
 const RACES_BY_ID = Object.fromEntries(RACES.map((r) => [r.id, r]));
@@ -310,6 +311,7 @@ app.get('/api/game-data', (_req, res) => {
     npcs: NPCS,
     quests: QUESTS,
     worldAtlas: WORLD_ATLAS,
+    appearanceOptions: APPEARANCE_OPTIONS,
     skyStates: SKY_STATES,
     currentSky: currentSky()
   });

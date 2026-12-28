@@ -512,6 +512,172 @@ body.screen-game #game-screen {
   grid-template-columns: repeat(4, 1fr);
 }
 
+.choice-pill-grid.six-col {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.class-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
+  margin-bottom: 10px;
+}
+
+.class-card-btn {
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(200, 162, 83, 0.28);
+  background: rgba(11, 17, 32, 0.82);
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transition: all 0.13s ease;
+}
+
+.class-card-btn:hover {
+  border-color: rgba(243, 213, 141, 0.6);
+  background: rgba(30, 41, 59, 0.88);
+}
+
+.class-card-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(200, 162, 83, 0.25), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 12px rgba(243, 213, 141, 0.22);
+}
+
+.class-card-icon {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.class-card-btn strong {
+  display: block;
+  font-size: 11.5px;
+  color: var(--gold-bright);
+}
+
+.class-card-btn small {
+  display: block;
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+
+.face-card-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.face-card-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(200, 162, 83, 0.3);
+  background: rgba(11, 17, 32, 0.84);
+  color: #cbd5e1;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.14s ease;
+}
+
+.face-card-btn:hover {
+  border-color: rgba(243, 213, 141, 0.65);
+  background: rgba(30, 41, 59, 0.88);
+}
+
+.face-card-btn.active {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, rgba(200, 162, 83, 0.28), rgba(15, 23, 42, 0.94));
+  color: var(--gold-bright);
+  box-shadow: 0 0 10px rgba(243, 213, 141, 0.22);
+}
+
+.face-thumb-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 162, 83, 0.55);
+  background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.2), rgba(11, 17, 32, 0.95));
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.face-thumb-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.face-card-btn span {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.ai-gen-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.ai-regen-btn {
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(200, 162, 83, 0.65);
+  background: rgba(15, 23, 42, 0.92);
+  color: var(--gold-bright);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ai-regen-btn:hover { background: rgba(200, 162, 83, 0.18); }
+.ai-regen-btn:disabled { opacity: 0.55; cursor: wait; }
+
+.hero-summary-card {
+  background: rgba(11, 17, 32, 0.78);
+  border: 1px solid rgba(200, 162, 83, 0.3);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hero-summary-card .sum-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.hero-summary-card .sum-meta {
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hero-summary-card .sum-trait {
+  color: #94a3b8;
+  font-size: 10.5px;
+}
+
 .choice-pill {
   padding: 7px 6px;
   border-radius: 9px;
@@ -1013,8 +1179,30 @@ body.screen-game #game-screen {
 
 .creator-grid {
   display: grid;
-  grid-template-columns: 1.08fr 0.95fr;
+  grid-template-columns: 0.96fr 1.12fr;
   gap: 18px;
+  align-items: start;
+}
+
+.creator-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.creator-config-col {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 860px) {
+  .creator-grid {
+    grid-template-columns: 1fr;
+  }
+  .class-grid,
+  .face-card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 .creator-pane { display: none; }

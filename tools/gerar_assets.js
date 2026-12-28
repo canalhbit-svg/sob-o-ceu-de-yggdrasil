@@ -16,7 +16,8 @@ const OUT_DIRS = {
   projectiles: path.join(ROOT_DIR, 'public', 'assets', 'sprites', 'projectiles'),
   props: path.join(ROOT_DIR, 'public', 'assets', 'props'),
   maps: path.join(ROOT_DIR, 'public', 'assets', 'maps'),
-  items: path.join(ROOT_DIR, 'public', 'assets', 'icons', 'items')
+  items: path.join(ROOT_DIR, 'public', 'assets', 'icons', 'items'),
+  portraitsPresets: path.join(ROOT_DIR, 'public', 'assets', 'portraits', 'presets')
 };
 
 const STYLE_BASE =
@@ -36,6 +37,9 @@ const INTERIOR_MAP_STYLE =
 
 const EXTERIOR_MAP_STYLE =
   'strictly overhead top-down bird\'s-eye 2.5D fantasy RPG map looking straight down from high above, painterly style like Tree of Savior and Albion Online, wide walkable dirt or cobblestone paths, no horizon line, no sky, no first-person view, no characters, no grid, no text';
+
+const FACE_PRESET_STYLE =
+  'hand-painted high-fantasy RPG character face portrait close-up bust, 1:1 square framing, Baldur\'s Gate and Tree of Savior painterly style, expressive detailed eyes, warm tavern rim lighting, crisp dark ink brushwork, centered head and shoulders, no text, no frame, no watermark';
 
 const INTERIOR_PROMPTS = {
   taberna_ancora_dourada:
@@ -491,6 +495,26 @@ function buildInteriorJobs() {
   }));
 }
 
+function buildFaceJobs() {
+  const opts = loadJson('appearance_options.json');
+  const faces = opts.faces || [];
+  const jobs = [];
+  for (const face of faces) {
+    for (const gender of ['m', 'f']) {
+      const genderDesc = gender === 'f' ? 'female fantasy adventurer hero' : 'male fantasy adventurer hero';
+      jobs.push({
+        category: 'faces',
+        label: `Rosto Preset: ${face.nome} (${gender.toUpperCase()})`,
+        outPath: path.join(OUT_DIRS.portraitsPresets, `${face.id}_${gender}.png`),
+        prompt: `${genderDesc}, ${face.promptDesc}, ${FACE_PRESET_STYLE}`,
+        keepBackground: true,
+        outputPortrait320: true
+      });
+    }
+  }
+  return jobs;
+}
+
 function buildAtlasMapJob(mapId) {
   const atlas = loadJson('world_atlas.json');
   const loc = (atlas.locais || []).find((l) => l.id === mapId);
@@ -525,6 +549,7 @@ Lotes disponíveis:
   projectiles  Gera os 7 sprites 2.5D de projéteis em sprites/projectiles/
   props        Gera objetos animados de cenário em public/assets/props/
   interiors    Gera os 5 mapas internos 16:9 de Porto Valenmar em public/assets/maps/
+  faces        Gera os 12 retratos de rosto preset (6 rostos x m/f) em public/assets/portraits/presets/
   map <mapId>  Gera o mapa 2.5D de um local de data/world_atlas.json
   all          Executa todos os lotes acima em sequência
 
@@ -543,7 +568,7 @@ async function main() {
   const dryRun = args.includes('--dry-run');
   const useImgly = args.includes('--bg=imgly');
 
-  if (!['npcs', 'enemies', 'items', 'classes', 'projectiles', 'props', 'interiors', 'map', 'all'].includes(mode)) {
+  if (!['npcs', 'enemies', 'items', 'classes', 'projectiles', 'props', 'interiors', 'faces', 'map', 'all'].includes(mode)) {
     printUsage();
     process.exit(mode ? 1 : 0);
   }
@@ -558,6 +583,7 @@ async function main() {
   if (mode === 'projectiles' || mode === 'all') jobs = jobs.concat(buildProjectileJobs());
   if (mode === 'props' || mode === 'all') jobs = jobs.concat(buildPropJobs());
   if (mode === 'interiors' || mode === 'all') jobs = jobs.concat(buildInteriorJobs());
+  if (mode === 'faces' || mode === 'all') jobs = jobs.concat(buildFaceJobs());
   if (mode === 'map') {
     if (!targetArg) {
       console.error('[ERRO] Informe o mapId do atlas. Exemplo: node tools/gerar_assets.js map estrada_da_falesia');
@@ -615,6 +641,11 @@ async function main() {
         finalBuf = await sharpLib(rawBuf)
           .resize(1600, 900, { fit: 'cover' })
           .jpeg({ quality: 92 })
+          .toBuffer();
+      } else if (job.outputPortrait320 && sharpLib) {
+        finalBuf = await sharpLib(rawBuf)
+          .resize(320, 320, { fit: 'cover', position: 'attention' })
+          .png({ compressionLevel: 9 })
           .toBuffer();
       } else if (job.keepBackground) {
         finalBuf = rawBuf;

@@ -24,6 +24,13 @@ export const AURA_PRESETS = [
   { id: '#e2e8f0', label: 'Alabastro' }
 ];
 
+export const BODY_SCALES = {
+  masculino: { scaleX: 1.0, scaleY: 1.0, baseGender: 'm' },
+  feminino: { scaleX: 0.96, scaleY: 0.98, baseGender: 'f' },
+  robusto: { scaleX: 1.12, scaleY: 1.05, baseGender: 'm' },
+  esguio: { scaleX: 0.90, scaleY: 1.02, baseGender: 'f' }
+};
+
 const SHORT_RACES = new Set(['anao', 'halfling', 'gnomo']);
 const ROBUST_RACES = new Set(['golias', 'orc', 'minotauro', 'draconico', 'firbolg', 'forjado_belico']);
 const SHELL_RACES = new Set(['tortle']);
@@ -102,6 +109,7 @@ function getUrlSpriteEntryRaw(url, explicitFrames = 0) {
   let entry = urlSpriteCache.get(url);
   if (!entry) {
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     entry = {
       url,
       img,
@@ -358,8 +366,16 @@ function computeProceduralPose({ state, now, walkPhase, attackProgress, hitFlash
   return { hopY, tiltRad, skewX, scaleX, scaleY, offsetX, offsetY, alpha, attackArcAlpha };
 }
 
+export function isCustomSpriteUrl(url) {
+  if (!url || typeof url !== 'string') return false;
+  return (
+    url.startsWith('/assets/sprites/custom/') ||
+    /^https?:\/\/[^/]+\/storage\/v1\/object\/public\/character-assets\/sprites\/[a-f0-9]{8,32}\.png$/i.test(url)
+  );
+}
+
 export function getClassSpriteEntry(classId, gender = null, customSpriteUrl = null) {
-  if (customSpriteUrl && typeof customSpriteUrl === 'string' && customSpriteUrl.startsWith('/assets/sprites/custom/')) {
+  if (isCustomSpriteUrl(customSpriteUrl)) {
     const customEntry = getUrlSpriteEntry(customSpriteUrl);
     if (customEntry.loaded && !customEntry.failed && customEntry.trimmed) {
       return customEntry;
@@ -401,16 +417,19 @@ export function drawSprite25DCharacter(destCtx, charData, worldX, worldY, facing
   const raceId = charData?.raceId || charData?.race_id || 'humano';
   const classId = charData?.classId || charData?.class_id || 'guerreiro';
   const appearance = charData?.appearance || {};
-  const bodyType = appearance.bodyType || (appearance.gender === 'f' ? 'feminino' : 'masculino');
-  const gender = appearance.gender === 'f' || bodyType === 'feminino' ? 'f' : 'm';
+  const bodyKey = appearance.bodyId || appearance.bodyType || (appearance.gender === 'f' ? 'feminino' : 'masculino');
+  const bodyCfg = BODY_SCALES[bodyKey] || BODY_SCALES.masculino;
+  const gender = appearance.gender === 'f' || appearance.gender === 'm'
+    ? appearance.gender
+    : bodyCfg.baseGender;
   const customSpriteUrl = appearance.customSpriteUrl || null;
   const hueShift = appearance.hueShift || 'original';
   const auraColor = appearance.auraColor || 'none';
 
   const baseHeight = options.baseHeight || 72;
   const raceScale = options.ignoreRaceScale ? 1 : getRaceScale(raceId);
-  const bodyHeightMult = bodyType === 'robusto' ? 1.04 : bodyType === 'esguio' ? 0.98 : 1.0;
-  const bodyWidthMult = bodyType === 'robusto' ? 1.08 : bodyType === 'esguio' ? 0.92 : 1.0;
+  const bodyHeightMult = bodyCfg.scaleY;
+  const bodyWidthMult = bodyCfg.scaleX;
   const finalHeight = baseHeight * raceScale * bodyHeightMult;
 
   const entry = getClassSpriteEntry(classId, gender, customSpriteUrl);
